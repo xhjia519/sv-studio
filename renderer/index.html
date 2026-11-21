@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XMAX</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app" id="app">
+  <div class="wallpaper" id="wallpaper"></div>
+  <div class="scrim"></div>
+
+  <header class="titlebar">
+    <div class="lights">
+      <button class="light close" id="win-close" title="关闭">
+        <span class="ico" style="--ico:url('../assets/icons/close.svg')"></span>
+      </button>
+      <button class="light min" id="win-min" title="最小化">
+        <span class="ico" style="--ico:url('../assets/icons/minus.svg')"></span>
+      </button>
+      <button class="light max" id="win-max" title="最大化">
+        <span class="ico" style="--ico:url('../assets/icons/square.svg')"></span>
+      </button>
+    </div>
+    <div class="tb-title">XMAX</div>
+    <div class="tb-right">
+      <button class="status-pill" id="status-pill" title="点击查看服务状态">
+        <span class="dot" id="status-dot"></span>
+        <span id="status-text">检测中</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo app-logo">
+          <img src="../assets/icon-64.png" alt="XMAX">
+        </div>
+        <div class="brand-text">
+          <div class="brand-name">XMAX</div>
+          <div class="brand-sub">个人工具箱</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-page="home">
+          <span class="ico" style="--ico:url('../assets/icons/grid.svg')"></span>
+          <span>工具首页</span>
+        </button>
+        <div class="nav-group">媒体工具</div>
+        <button class="nav-item" data-page="parse">
+          <span class="ico" style="--ico:url('../assets/icons/play.svg')"></span>
+          <span>解析下载</span>
+        </button>
+        <button class="nav-item" data-page="filedl">
+          <span class="ico" style="--ico:url('../assets/icons/bolt.svg')"></span>
+          <span>加速下载</span>
+        </button>
+        <button class="nav-item" data-page="batch">
+          <span class="ico" style="--ico:url('../assets/icons/download.svg')"></span>
+          <span>批量任务</span>
+        </button>
+        <button class="nav-item" data-page="tasks">
+          <span class="ico" style="--ico:url('../assets/icons/tasks.svg')"></span>
+          <span>任务管理</span>
+        </button>
+        <button class="nav-item" data-page="fav">
+          <span class="ico" style="--ico:url('../assets/icons/star.svg')"></span>
+          <span>B站收藏夹</span>
+        </button>
+        <div class="nav-group">游戏</div>
+        <button class="nav-item" data-page="minecraft">
+          <span class="ico" style="--ico:url('../assets/icons/block.svg')"></span>
+          <span>Minecraft</span>
+        </button>
+        <button class="nav-item" data-page="axolotl">
+          <span class="ico" style="--ico:url('../assets/icons/rocket.svg')"></span>
+          <span>Axolotl</span>
+        </button>
+        <div class="nav-group">学习与效率</div>
+        <button class="nav-item" data-page="geogebra">
+          <span class="ico" style="--ico:url('../assets/icons/math.svg')"></span>
+          <span>GeoGebra</span>
+        </button>
+        <button class="nav-item" data-page="telegraph">
+          <span class="ico" style="--ico:url('../assets/icons/code.svg')"></span>
+          <span>中文电码</span>
+        </button>
+        <button class="nav-item" data-page="countdown">
+          <span class="ico" style="--ico:url('../assets/icons/calendar.svg')"></span>
+          <span>倒数日历</span>
+        </button>
+        <div class="nav-group">共享与系统</div>
+        <button class="nav-item" data-page="lan">
+          <span class="ico" style="--ico:url('../assets/icons/phone.svg')"></span>
+          <span>手机下载</span>
+        </button>
+        <button class="nav-item" data-page="service">
+          <span class="ico" style="--ico:url('../assets/icons/server.svg')"></span>
+          <span>服务看护</span>
+        </button>
+        <button class="nav-item" data-page="appearance">
+          <span class="ico" style="--ico:url('../assets/icons/palette.svg')"></span>
+          <span>偏好设置</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="kbd-hint"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>V</kbd> 读取剪切板</div>
+        <div class="ver">v1.12 · xmax</div>
+      </div>
+    </aside>
+
+    <main class="content" id="content">
+
+      <!-- ============ 工具首页 ============ -->
+      <section class="page active" data-page="home">
+        <div class="page-head">
+          <div>
+            <h1>个人工具箱</h1>
+            <p>按分区收纳常用工具，点卡片直接进入对应功能</p>
+          </div>
+        </div>
+
+        <div class="tool-section">
+          <div class="tool-section-head">
+            <h2>媒体工具</h2>
+            <span>短视频解析、批量下载与任务汇总</span>
+          </div>
+          <div class="tool-grid">
+            <button class="tool-card" data-page="parse">
+              <span class="tool-ico" style="--ico:url('../assets/icons/play.svg')"></span>
+              <span class="tool-name">解析下载</span>
+              <span class="tool-desc">粘贴分享链接，解析无水印视频、图集与实况并保存到本地</span>
+            </button>
+            <button class="tool-card" data-page="filedl">
+              <span class="tool-ico" style="--ico:url('../assets/icons/bolt.svg')"></span>
+              <span class="tool-name">加速下载</span>
+              <span class="tool-desc">粘贴任意文件直链，多线程分片加速下载，支持断点续传与批量队列</span>
+            </button>
+            <button class="tool-card" data-page="batch">
+              <span class="tool-ico" style="--ico:url('../assets/icons/download.svg')"></span>
+              <span class="tool-name">批量任务</span>
+              <span class="tool-desc">选择 TXT 短链列表，逐条解析下载，已存在文件自动跳过</span>
+            </button>
+            <button class="tool-card" data-page="tasks">
+              <span class="tool-ico" style="--ico:url('../assets/icons/tasks.svg')"></span>
+              <span class="tool-name">任务管理</span>
+              <span class="tool-desc">汇总批量结果，失败项一键重新解析，不必逐条手动触发</span>
+            </button>
+            <button class="tool-card" data-page="fav">
+              <span class="tool-ico" style="--ico:url('../assets/icons/star.svg')"></span>
+              <span class="tool-name">B站收藏夹</span>
+              <span class="tool-desc">抓取收藏夹内的短链，生成列表后直接送入批量下载</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="tool-section">
+          <div class="tool-section-head">
+            <h2>游戏</h2>
+            <span>双启动器：PCL 与 Axolotl</span>
+          </div>
+          <div class="tool-grid">
+            <button class="tool-card" data-page="minecraft">
+              <span class="tool-ico" style="--ico:url('../assets/icons/block.svg')"></span>
+              <span class="tool-name">Minecraft 启动器</span>
+              <span class="tool-desc">内置 PCL 构建版，已解除游戏本体下载限制，支持版本、整合包与 Mod 管理</span>
+            </button>
+            <button class="tool-card" data-page="axolotl">
+              <span class="tool-ico" style="--ico:url('../assets/icons/rocket.svg')"></span>
+              <span class="tool-name">Axolotl 启动器</span>
+              <span class="tool-desc">内置 Axolotl 官方便携版，基于 Modrinth，支持整合包发现、实例隔离与 Mod 管理</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="tool-section">
+          <div class="tool-section-head">
+            <h2>学习与效率</h2>
+            <span>数学绘图、电码转换与倒数日历</span>
+          </div>
+          <div class="tool-grid">
+            <button class="tool-card" data-page="geogebra">
+              <span class="tool-ico" style="--ico:url('../assets/icons/math.svg')"></span>
+              <span class="tool-name">GeoGebra</span>
+              <span class="tool-desc">交互式数学绘图与计算，支持函数、几何、三维、命令 API 与显示参数自定义</span>
+            </button>
+            <button class="tool-card" data-page="telegraph">
+              <span class="tool-ico" style="--ico:url('../assets/icons/code.svg')"></span>
+              <span class="tool-name">中文电码</span>
+              <span class="tool-desc">汉字与标准电码双向转换，支持多行批量处理与大陆 / 台港两套标准</span>
+            </button>
+            <button class="tool-card" data-page="countdown">
+              <span class="tool-ico" style="--ico:url('../assets/icons/calendar.svg')"></span>
+              <span class="tool-name">倒数日历</span>
+              <span class="tool-desc">倒数与正数双模式，实时显示剩余或已经过的天 / 时 / 分，支持提醒与本机保存</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="tool-section">
+          <div class="tool-section-head">
+            <h2>共享与系统</h2>
+            <span>手机下载、服务看护与偏好</span>
+          </div>
+          <div class="tool-grid">
+            <button class="tool-card" data-page="lan">
+              <span class="tool-ico" style="--ico:url('../assets/icons/phone.svg')"></span>
+              <span class="tool-name">手机下载</span>
+              <span class="tool-desc">在局域网开放网页入口，手机浏览器打开即可保存到手机</span>
+            </button>
+            <button class="tool-card" data-page="service">
+              <span class="tool-ico" style="--ico:url('../assets/icons/server.svg')"></span>
+              <span class="tool-name">服务看护</span>
+              <span class="tool-desc">nginx 与 PHP 池的运行状态、一键启停与日志查看</span>
+            </button>
+            <button class="tool-card" data-page="appearance">
+              <span class="tool-ico" style="--ico:url('../assets/icons/palette.svg')"></span>
+              <span class="tool-name">偏好设置</span>
+              <span class="tool-desc">壁纸、磨砂模糊度、解析服务地址与托盘行为</span>
+            </button>
+            <div class="tool-card soon">
+              <span class="tool-ico" style="--ico:url('../assets/icons/grid.svg')"></span>
+              <span class="tool-name">更多工具</span>
+              <span class="tool-desc">这里会继续补充新的小工具</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ Minecraft ============ -->
+      <section class="page" data-page="minecraft">
+        <div class="page-head">
+          <div>
+            <h1>Minecraft</h1>
+            <p>内置 PCL 启动器（源码构建），已移除游戏本体下载限制，支持版本、整合包与 Mod 管理</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>启动器</span>
+            <span class="hint" id="pcl-state">检测中…</span>
+          </div>
+          <div class="row gap10 mt">
+            <button class="btn primary" id="pcl-launch">启动 Minecraft</button>
+            <button class="btn ghost" id="pcl-folder">打开启动器目录</button>
+          </div>
+          <p class="hint mt">启动器以独立窗口运行；游戏与启动器数据保存在用户目录，升级 XMAX 不会清除存档与设置。</p>
+        </div>
+
+        <div class="card mt">
+          <div class="card-title"><span>说明</span></div>
+          <p class="hint">本页集成的是基于 PCL2 源码自行构建的版本，仅用于个人使用，已关闭游戏本体下载限制。下载游戏前请确认已具备合法的 Minecraft 副本。</p>
+        </div>
+      </section>
+
+      <!-- ============ Axolotl ============ -->
+      <section class="page" data-page="axolotl">
+        <div class="page-head">
+          <div>
+            <h1>Axolotl</h1>
+            <p>内置 Axolotl 官方便携版，基于 Modrinth 的实例式启动器，可与 PCL 并行使用</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>启动器</span>
+            <span class="hint" id="axo-state">检测中…</span>
+          </div>
+          <div class="row gap10 mt">
+            <button class="btn primary" id="axo-launch">启动 Axolotl</button>
+            <button class="btn ghost" id="axo-folder">打开启动器目录</button>
+          </div>
+          <p class="hint mt">首次启动会把内置便携版释放到用户目录（约 175 MB），之后直接启动；启动器独立运行，退出 XMAX 不会关闭游戏。</p>
+        </div>
+
+        <div class="card mt">
+          <div class="card-title"><span>说明</span></div>
+          <p class="hint">Axolotl 为 GPL-3.0 开源项目，此处直接内置官方发布的可执行文件、未做修改；账号登录与整合包下载依赖 Axolotl 自身服务。</p>
+        </div>
+      </section>
+
+      <!-- ============ GeoGebra ============ -->
+      <section class="page" data-page="geogebra">
+        <div class="page-head">
+          <div>
+            <h1>GeoGebra</h1>
+            <p>交互式数学绘图与计算，支持函数、几何、三维、命令 API 与显示参数自定义</p>
+          </div>
+          <div class="row gap8">
+            <span class="hint" id="gg-status">未加载</span>
+            <button class="btn ghost" id="gg-export">导出 PNG</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>显示参数</span>
+            <span class="hint">修改后点击「应用」重建画布</span>
+          </div>
+          <div class="gg-config">
+            <label class="gg-field">
+              <span>应用类型</span>
+              <select class="select" id="gg-app">
+                <option value="graphing">图形计算器</option>
+                <option value="classic">经典（全功能）</option>
+                <option value="geometry">几何</option>
+                <option value="3d">三维</option>
+              </select>
+            </label>
+            <label class="switch-row"><input type="checkbox" id="gg-axes" checked><span class="switch"></span><span>坐标轴</span></label>
+            <label class="switch-row"><input type="checkbox" id="gg-grid"><span class="switch"></span><span>网格</span></label>
+            <label class="switch-row"><input type="checkbox" id="gg-menu"><span class="switch"></span><span>菜单栏</span></label>
+            <label class="switch-row"><input type="checkbox" id="gg-toolbar" checked><span class="switch"></span><span>工具栏</span></label>
+            <label class="switch-row"><input type="checkbox" id="gg-algebra" checked><span class="switch"></span><span>代数输入</span></label>
+            <div class="row gap8">
+              <button class="btn primary" id="gg-apply">应用</button>
+              <button class="btn ghost" id="gg-defaults">恢复默认</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="ggb-wrap">
+            <div id="ggb-host"></div>
+            <div class="gg-overlay" id="gg-overlay">
+              <span class="spinner"></span>
+              <span id="gg-overlay-text">正在加载 GeoGebra 引擎…</span>
+              <button class="mini" id="gg-retry" hidden>重试</button>
+            </div>
+          </div>
+          <p class="hint mt">引擎首次加载需要联网（GeoGebra 官方 CDN）；加载完成后可离线继续使用当前会话。</p>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>命令与 API</span>
+            <span class="hint">等价于 ggbApplet.evalCommand()</span>
+          </div>
+          <div class="gg-cmd-row">
+            <input class="input" id="gg-cmd" placeholder="输入命令，例如 f(x)=x^2 或 1+1，回车执行">
+            <button class="btn primary" id="gg-run">执行</button>
+          </div>
+          <div class="gg-cmd-row mt">
+            <input class="input" id="gg-obj" placeholder="读取对象，例如 f 或 A">
+            <button class="btn ghost" id="gg-read">读取值</button>
+            <button class="btn ghost" id="gg-undo">撤销</button>
+            <button class="btn ghost" id="gg-redo">重做</button>
+            <button class="btn ghost" id="gg-fit">复位视图</button>
+            <button class="btn ghost" id="gg-reset">清空画布</button>
+          </div>
+          <div class="gg-samples">
+            <button class="mini" data-ggcmd="f(x)=x^2">抛物线</button>
+            <button class="mini" data-ggcmd="g(x)=sin(x)">正弦曲线</button>
+            <button class="mini" data-ggcmd="x^2+y^2=9">圆</button>
+            <button class="mini" data-ggcmd="(1,2)">描点</button>
+            <button class="mini" data-ggcmd="1+1">计算 1+1</button>
+          </div>
+          <div class="gg-value" id="gg-value" hidden></div>
+        </div>
+      </section>
+
+      <!-- ============ 中文电码 ============ -->
+      <section class="page" data-page="telegraph">
+        <div class="page-head">
+          <div>
+            <h1>中文电码</h1>
+            <p>汉字与四位标准电码双向转换，支持多行批量处理，数据表内置可离线使用</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row between wrap">
+            <div class="segmented" id="tg-mode">
+              <button class="active" data-mode="encode">汉字 → 电码</button>
+              <button data-mode="decode">电码 → 汉字</button>
+            </div>
+            <div class="row gap8 wrap">
+              <select class="select" id="tg-standard">
+                <option value="cn">大陆标准</option>
+                <option value="tw">台港标准</option>
+              </select>
+              <select class="select" id="tg-sep">
+                <option value="space">空格分隔</option>
+                <option value="none">连续四位</option>
+                <option value="line">每字一行</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="tg-block">
+            <span class="hint">输入</span>
+            <textarea class="input area" id="tg-input" rows="5" placeholder="输入汉字文本，支持多行批量转换，例如：中国电码测试"></textarea>
+          </label>
+
+          <div class="row between wrap mt">
+            <span class="hint" id="tg-table">正在准备电码表…</span>
+            <div class="row gap8">
+              <button class="mini" id="tg-sample">示例</button>
+              <button class="btn ghost" id="tg-swap">交换方向</button>
+              <button class="btn ghost" id="tg-clear">清空</button>
+              <button class="btn primary" id="tg-run">开始转换</button>
+            </div>
+          </div>
+          <p class="hint mt">快捷键 Ctrl + Enter 转换；非汉字字符与换行会原样保留，未收录汉字以 0000 占位。</p>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>转换结果</span>
+            <button class="mini" id="tg-copy">复制</button>
+          </div>
+          <textarea class="input area mono" id="tg-output" rows="5" readonly placeholder="转换结果会显示在这里"></textarea>
+          <div class="hint mt" id="tg-stats">等待转换</div>
+          <div class="tg-warn" id="tg-warn" hidden></div>
+        </div>
+
+        <div class="card" id="tg-detail-card" hidden>
+          <div class="card-title">
+            <span>映射明细</span>
+            <span class="hint" id="tg-detail-count"></span>
+          </div>
+          <div class="tg-pairs" id="tg-detail"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>数据说明</span></div>
+          <p class="hint">电码数据取自 Unicode Unihan 的 kMainlandTelegraph / kTaiwanTelegraph 字段（对应邮电部《标准电码本》体系），已内置到应用中，离线也可查询转换。</p>
+        </div>
+      </section>
+
+      <!-- ============ 倒数日历 ============ -->
+      <section class="page" data-page="countdown">
+        <div class="page-head">
+          <div>
+            <h1>倒数日历</h1>
+            <p>支持倒数与正数：实时显示距离目标还有多久，或从某天起已经过了多少天 / 时 / 分</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="cd-form">
+            <label class="form-row">
+              <span>事件名称</span>
+              <input class="input" id="cd-name" maxlength="60" placeholder="例如：期末考试">
+            </label>
+            <label class="form-row">
+              <span>计算方式</span>
+              <select class="select" id="cd-mode">
+                <option value="down">倒数（还有多久）</option>
+                <option value="up">正数（已经过多久）</option>
+              </select>
+            </label>
+            <label class="form-row">
+              <span>目标时间</span>
+              <input class="input" id="cd-date" type="datetime-local">
+            </label>
+            <label class="form-row">
+              <span>提醒</span>
+              <select class="select" id="cd-remind">
+                <option value="0">不提醒</option>
+                <option value="10">提前 10 分钟</option>
+                <option value="60">提前 1 小时</option>
+                <option value="1440">提前 1 天</option>
+              </select>
+            </label>
+            <button class="btn primary" id="cd-add">添加事件</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row between wrap">
+            <div class="row gap10">
+              <div class="stat"><span class="stat-num" id="cd-count">0</span><span class="stat-label">事件总数</span></div>
+              <div class="cd-next-wrap">
+                <span class="stat-label">最近事件</span>
+                <div class="cd-next" id="cd-next">暂无进行中的事件</div>
+              </div>
+            </div>
+            <button class="btn ghost" id="cd-clear-ended">清理已结束</button>
+          </div>
+        </div>
+
+        <div class="cd-grid" id="cd-list"></div>
+        <p class="hint mt">事件保存在本机，关闭 XMAX 后仍然保留；倒计时每秒刷新，提醒在 XMAX 运行期间生效。</p>
+      </section>
+
+      <!-- ============ 解析下载 ============ -->
+      <section class="page" data-page="parse">
+        <div class="page-head">
+          <div>
+            <h1>解析下载</h1>
+            <p>粘贴分享链接或整段分享文案，解析无水印直链并下载到本地</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="field">
+            <textarea id="link-input" rows="3" placeholder="粘贴抖音 / 快手 / 小红书 / B站 分享链接或整段文案…"></textarea>
+            <button class="paste-btn" id="paste-btn" title="读取剪切板链接 (Ctrl+Shift+V)">
+              <span class="ico" style="--ico:url('../assets/icons/link.svg')"></span>
+            </button>
+          </div>
+
+          <div class="clip-tip" id="clip-tip" hidden>
+            <span class="clip-dot"></span>
+            <span id="clip-tip-text">剪切板检测到链接</span>
+            <button class="mini" id="clip-fill">填入</button>
+            <button class="tip-x" id="clip-dismiss" title="忽略">×</button>
+          </div>
+
+          <div class="row between wrap">
+            <div class="chips" id="platform-chips"></div>
+            <div class="row gap8">
+              <button class="btn ghost" id="clear-btn">清空</button>
+              <button class="btn primary" id="parse-btn">
+                <span class="spinner" hidden></span>
+                <span class="btn-label">开始解析</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card result-card" id="result-card" hidden>
+          <div class="result-main">
+            <div class="cover" id="result-cover">
+              <img id="cover-img" alt="">
+              <div class="cover-fallback">
+                <span class="ico" style="--ico:url('../assets/icons/play.svg')"></span>
+              </div>
+            </div>
+            <div class="result-meta">
+              <div class="row gap8">
+                <span class="badge" id="result-platform">平台</span>
+                <span class="badge soft" id="result-user" hidden></span>
+                <span class="badge soft" id="result-count" hidden></span>
+              </div>
+              <h2 id="result-title">—</h2>
+              <p class="desc" id="result-desc"></p>
+              <div class="link-line">
+                <span class="ico" style="--ico:url('../assets/icons/link.svg')"></span>
+                <span id="result-link"></span>
+                <button class="mini" id="copy-link">复制</button>
+              </div>
+              <div class="row gap8 select-wrap" id="video-select-wrap" hidden>
+                <span class="hint">分P</span>
+                <select class="select" id="video-select"></select>
+              </div>
+            </div>
+          </div>
+
+          <div class="media-block" id="media-block" hidden>
+            <div class="media-head">
+              <div class="row gap8">
+                <span class="badge soft" id="media-kind">图集</span>
+                <span class="hint" id="media-count"></span>
+              </div>
+              <button class="mini" id="media-all">全部下载</button>
+            </div>
+            <div class="media-grid" id="media-grid"></div>
+          </div>
+
+          <div class="result-actions">
+            <div class="out-dir">
+              <span class="hint">保存到</span>
+              <span id="out-dir-label" class="path"></span>
+              <button class="mini" id="pick-dir">更改</button>
+            </div>
+            <div class="row gap10">
+              <label class="conn-pick" title="加速线程数：自动会按保存磁盘的实际写入速度决定并发，慢盘（U 盘/移动硬盘）自动降为单线程顺序写">
+                <span class="hint">加速</span>
+                <select id="dl-conn" class="conn-select">
+                  <option value="-1">自动</option>
+                  <option value="0">关闭</option>
+                  <option value="4">4 线程</option>
+                  <option value="8">8 线程</option>
+                  <option value="16">16 线程</option>
+                </select>
+              </label>
+              <button class="btn primary" id="download-btn">下载视频</button>
+            </div>
+          </div>
+
+          <div class="dl-progress" id="dl-progress" hidden>
+            <div class="dl-row">
+              <span id="dl-name" class="ellipsis"></span>
+              <span id="dl-stat" class="mono"></span>
+            </div>
+            <div class="progress" id="dl-track"><i id="dl-bar"></i></div>
+            <div class="row between">
+              <span class="hint" id="dl-hint"></span>
+              <div class="row gap8">
+                <button class="mini" id="dl-cancel" hidden>取消</button>
+                <button class="mini" id="dl-reveal" hidden>在文件夹中显示</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="empty-note" id="parse-empty">
+          <div class="empty-icon">
+            <span class="ico" style="--ico:url('../assets/icons/download.svg')"></span>
+          </div>
+          <div>解析结果会显示在这里</div>
+          <div class="hint">支持抖音 / 快手 / 小红书 / B站 / 微博 / 头条 / 皮皮虾 等</div>
+        </div>
+      </section>
+
+      <!-- ============ 加速下载 ============ -->
+      <section class="page" data-page="filedl">
+        <div class="page-head">
+          <div>
+            <h1>加速下载</h1>
+            <p>粘贴任意文件的 http(s) 直链，多线程分片加速下载；中断后重新添加同一链接即可断点续传</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="field">
+            <textarea id="fdl-input" rows="3" placeholder="每行粘贴一个文件直链（安装包 / 压缩包 / 音视频等任意大文件）…"></textarea>
+            <button class="paste-btn" id="fdl-paste" title="读取剪切板 (Ctrl+Shift+V)">
+              <span class="ico" style="--ico:url('../assets/icons/link.svg')"></span>
+            </button>
+          </div>
+
+          <div class="form-grid fdl-opts">
+            <div class="form-row">
+              <label>保存目录</label>
+              <div class="picker">
+                <span class="path ellipsis" id="fdl-dir"></span>
+                <button class="mini" id="fdl-dir-btn">更改</button>
+              </div>
+            </div>
+            <div class="form-row inline">
+              <label class="switch-row">
+                <input type="checkbox" id="fdl-force">
+                <span class="switch"></span>
+                <span>覆盖已存在</span>
+              </label>
+              <label class="ml">Referer</label>
+              <input class="input" id="fdl-referer" placeholder="留空 = 自动（取链接域名）">
+              <label class="ml">文件名</label>
+              <input class="input" id="fdl-name" placeholder="仅单条链接时可指定">
+            </div>
+          </div>
+
+          <div class="row between mt">
+            <span class="hint" id="fdl-hint">并发线程数由保存磁盘实测写入速度自动决定，慢盘自动降为单线程顺序写</span>
+            <div class="row gap8">
+              <button class="btn ghost" id="fdl-stop" disabled>全部取消</button>
+              <button class="btn primary" id="fdl-start">开始加速下载</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="fdl-list-card" hidden>
+          <div class="card-title">
+            <span>下载列表</span>
+            <button class="mini" id="fdl-clear">清空记录</button>
+          </div>
+          <div id="fdl-list"></div>
+        </div>
+
+        <div class="empty-note" id="fdl-empty">
+          <div class="empty-icon">
+            <span class="ico" style="--ico:url('../assets/icons/bolt.svg')"></span>
+          </div>
+          <div>添加直链后任务会显示在这里</div>
+          <div class="hint">适合下载软件安装包、游戏资源、数据集等大文件；分享链接请用「解析下载」</div>
+        </div>
+      </section>
+
+      <!-- ============ 批量任务 ============ -->
+      <section class="page" data-page="batch">
+        <div class="page-head">
+          <div>
+            <h1>批量任务</h1>
+            <p>选择短链 TXT 列表，逐条解析下载；已存在的文件自动跳过，中断后重跑即可续传</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="form-grid">
+            <div class="form-row">
+              <label>短链列表</label>
+              <div class="picker">
+                <span class="path ellipsis" id="batch-file">未选择 TXT 文件</span>
+                <button class="mini" id="batch-file-btn">选择文件</button>
+              </div>
+            </div>
+            <div class="form-row">
+              <label>输出目录</label>
+              <div class="picker">
+                <span class="path ellipsis" id="batch-dir"></span>
+                <button class="mini" id="batch-dir-btn">更改</button>
+              </div>
+            </div>
+            <div class="form-row inline">
+              <label>本次最多</label>
+              <input class="input num" id="batch-max" type="number" min="0" step="1" value="0">
+              <span class="hint">条（0 = 不限）</span>
+              <label class="ml">每条间隔</label>
+              <input class="input num" id="batch-delay" type="number" min="0" step="0.5" value="1">
+              <span class="hint">秒</span>
+              <label class="switch-row ml">
+                <input type="checkbox" id="batch-force">
+                <span class="switch"></span>
+                <span>覆盖已存在</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="row between mt">
+            <div class="hint" id="batch-hint">批量模式默认追加序号前缀，文件名形如 0001_标题.mp4</div>
+            <div class="row gap8">
+              <button class="btn ghost" id="batch-stop" disabled>停止</button>
+              <button class="btn primary" id="batch-start">开始批量下载</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card stats-card">
+          <div class="stats">
+            <div class="stat"><span class="stat-num" id="stat-done">0</span><span class="stat-label">已处理</span></div>
+            <div class="stat"><span class="stat-num ok" id="stat-ok">0</span><span class="stat-label">成功</span></div>
+            <div class="stat"><span class="stat-num warn" id="stat-skip">0</span><span class="stat-label">跳过</span></div>
+            <div class="stat"><span class="stat-num err" id="stat-fail">0</span><span class="stat-label">失败</span></div>
+            <div class="stat"><span class="stat-num" id="stat-total">—</span><span class="stat-label">总数</span></div>
+          </div>
+          <div class="progress mt"><i id="batch-bar"></i></div>
+          <div class="row between mt">
+            <span class="hint" id="batch-status">等待开始</span>
+            <span class="hint mono" id="batch-live"></span>
+          </div>
+          <div class="row between mt">
+            <span class="hint"></span>
+            <div class="row gap8">
+              <button class="mini" id="batch-reveal" hidden>打开输出目录</button>
+              <button class="mini" id="batch-errorfile" hidden>失败清单</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card console-card">
+          <div class="card-title">
+            <span>运行日志</span>
+            <button class="mini" id="batch-clear">清空</button>
+          </div>
+          <div class="console" id="batch-console"><div class="dim">等待任务启动…</div></div>
+        </div>
+      </section>
+
+      <!-- ============ 任务管理 ============ -->
+      <section class="page" data-page="tasks">
+        <div class="page-head">
+          <div>
+            <h1>任务管理</h1>
+            <p>汇总每次批量任务的结果，失败项可一键重新解析，无需逐条手动触发</p>
+          </div>
+          <div class="row gap8">
+            <button class="btn ghost" id="tasks-clear">清空记录</button>
+            <button class="btn primary" id="tasks-reparse">
+              <span class="spinner" hidden></span>
+              <span class="ico" style="--ico:url('../assets/icons/refresh.svg')"></span>
+              <span id="tasks-reparse-label">一键重解析</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="stats">
+            <div class="stat"><span class="stat-num" id="task-total">0</span><span class="stat-label">全部任务</span></div>
+            <div class="stat"><span class="stat-num ok" id="task-ok">0</span><span class="stat-label">成功</span></div>
+            <div class="stat"><span class="stat-num err" id="task-fail">0</span><span class="stat-label">失败</span></div>
+            <div class="stat"><span class="stat-num warn" id="task-retrying">0</span><span class="stat-label">重解析中</span></div>
+            <div class="stat"><span class="stat-num" id="task-skip">0</span><span class="stat-label">跳过</span></div>
+          </div>
+          <div class="row between mt">
+            <div class="segmented" id="task-filter">
+              <button class="active" data-filter="all">全部</button>
+              <button data-filter="fail">失败</button>
+              <button data-filter="ok">成功</button>
+            </div>
+            <span class="hint" id="tasks-hint">失败项将重新走一遍解析与下载流程</span>
+          </div>
+        </div>
+
+        <div class="card task-card">
+          <div class="task-list" id="task-list">
+            <div class="task-empty">
+              <span class="ico" style="--ico:url('../assets/icons/check.svg')"></span>
+              <div>还没有任务记录</div>
+              <div class="hint">批量下载或重新解析后，结果会自动出现在这里</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ B站收藏夹 ============ -->
+      <section class="page" data-page="fav">
+        <div class="page-head">
+          <div>
+            <h1>B站收藏夹</h1>
+            <p>抓取收藏夹内全部视频的 b23.tv 短链，生成 TXT 后可直接送入批量下载</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="form-row">
+            <label>收藏夹链接 / ID</label>
+            <textarea class="input area" id="fav-input" rows="3" placeholder="每行一个，例如：&#10;https://space.bilibili.com/UID/favlist?fid=1052622027&#10;2460002601"></textarea>
+          </div>
+
+          <div class="form-grid mt">
+            <div class="form-row">
+              <label>输出目录</label>
+              <div class="picker">
+                <span class="path ellipsis" id="fav-dir"></span>
+                <button class="mini" id="fav-dir-btn">更改</button>
+              </div>
+            </div>
+            <div class="form-row">
+              <label>SESSDATA（私密夹可选）</label>
+              <input class="input" id="fav-sessdata" type="password" placeholder="留空则只抓取公开收藏夹" autocomplete="off">
+            </div>
+            <div class="form-row inline">
+              <label class="switch-row">
+                <input type="checkbox" id="fav-title" checked>
+                <span class="switch"></span>
+                <span>附带标题与 UP 主</span>
+              </label>
+              <span class="hint ml">每页请求间隔 0.5 秒，防风控</span>
+            </div>
+          </div>
+
+          <div class="row between mt">
+            <span class="hint" id="fav-hint">内置抓取引擎，无需安装 Python</span>
+            <div class="row gap8">
+              <button class="btn ghost" id="fav-stop" disabled>停止</button>
+              <button class="btn primary" id="fav-start">开始抓取</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="fav-results" hidden>
+          <div class="card-title"><span>生成结果</span></div>
+          <div id="fav-file-list"></div>
+        </div>
+
+        <div class="card console-card">
+          <div class="card-title">
+            <span>运行日志</span>
+            <button class="mini" id="fav-clear">清空</button>
+          </div>
+          <div class="console" id="fav-console"><div class="dim">等待任务启动…</div></div>
+        </div>
+      </section>
+
+      <!-- ============ 服务看护 ============ -->
+      <section class="page" data-page="service">
+        <div class="page-head">
+          <div>
+            <h1>服务看护</h1>
+            <p>nginx 与 PHP 双池的运行状态、一键启停、watchdog 看护与日志</p>
+          </div>
+          <button class="btn ghost" id="svc-refresh">刷新状态</button>
+        </div>
+
+        <div class="status-hero card" id="status-hero">
+          <div class="hero-left">
+            <span class="big-dot" id="hero-dot"></span>
+            <div>
+              <div class="hero-title" id="hero-title">正在检测服务…</div>
+              <div class="hint" id="hero-sub">http://127.0.0.1:8080/api/sv.php</div>
+            </div>
+          </div>
+          <div class="hero-meta mono" id="hero-time">—</div>
+        </div>
+
+        <div class="cards-2">
+          <div class="card mini-card">
+            <div class="mini-head">
+              <span>PHP Worker 池</span>
+              <span class="hint">9001 – 9006</span>
+            </div>
+            <div class="worker-grid" id="worker-grid"></div>
+          </div>
+          <div class="card mini-card">
+            <div class="mini-head">
+              <span>组件</span>
+              <span class="hint">实时</span>
+            </div>
+            <div class="comp-list">
+              <div class="comp"><span>nginx :8080</span><span class="badge-dot" id="comp-nginx">—</span></div>
+              <div class="comp"><span>watchdog 看护</span><span class="badge-dot" id="comp-watchdog">—</span></div>
+              <div class="comp"><span>解析 API</span><span class="badge-dot" id="comp-api">—</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row between wrap">
+            <div class="row gap8">
+              <button class="btn primary" id="svc-start">全部启动</button>
+              <button class="btn ghost" id="svc-stop">全部停止</button>
+              <button class="btn ghost" id="svc-watchdog">拉起看护</button>
+            </div>
+            <span class="hint">改动后约 1 秒自动刷新状态</span>
+          </div>
+        </div>
+
+        <div class="card console-card">
+          <div class="card-title">
+            <div class="segmented" id="log-tabs">
+              <button class="active" data-log="watchdog">watchdog</button>
+              <button data-log="nginx">nginx</button>
+              <button data-log="php">php</button>
+            </div>
+            <button class="mini" id="log-refresh">刷新</button>
+          </div>
+          <div class="console" id="svc-console"><div class="dim">加载中…</div></div>
+          <div class="hint mono mt" id="log-path"></div>
+        </div>
+      </section>
+
+      <!-- ============ 手机下载（局域网） ============ -->
+      <section class="page" data-page="lan">
+        <div class="page-head">
+          <div>
+            <h1>手机下载</h1>
+            <p>在局域网内开放网页入口，手机浏览器打开即可解析并下载视频、图集与实况</p>
+          </div>
+          <button class="btn ghost" id="lan-refresh">刷新状态</button>
+        </div>
+
+        <div class="card">
+          <div class="row between wrap">
+            <label class="switch-row">
+              <input type="checkbox" id="lan-toggle">
+              <span class="switch"></span>
+              <span>局域网网页服务</span>
+            </label>
+            <div class="row gap8">
+              <span class="hint">端口</span>
+              <input class="input num" id="lan-port" type="number" min="1024" max="65535" step="1" value="8765">
+              <button class="btn ghost" id="lan-apply">应用端口</button>
+            </div>
+          </div>
+          <div class="hint mt" id="lan-status">未开启</div>
+        </div>
+
+        <div class="card" id="lan-addr-card" hidden>
+          <div class="card-title">
+            <span>手机访问地址</span>
+            <span class="hint">需与电脑处于同一 Wi‑Fi</span>
+          </div>
+          <div class="lan-urls" id="lan-urls"></div>
+          <div class="hint mt">手机浏览器打开任一地址 → 粘贴分享链接 → 解析 → 点击下载，文件会保存到手机的「下载」或「文件」中。</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>使用说明</span></div>
+          <div class="lan-steps">
+            <div class="lan-step"><span class="step-no">1</span><span>确保手机和电脑连接同一个 Wi‑Fi，且电脑没有被防火墙拦截。</span></div>
+            <div class="lan-step"><span class="step-no">2</span><span>开启服务后，在手机浏览器输入上方地址（或用手机扫电脑屏幕上的地址）。</span></div>
+            <div class="lan-step"><span class="step-no">3</span><span>手机端下载由本机中转直链，自动补全 Referer，无需在手机上装任何 App。</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 偏好设置 ============ -->
+      <section class="page" data-page="appearance">
+        <div class="page-head">
+          <div>
+            <h1>偏好设置</h1>
+            <p>自定义应用背景、磨砂模糊度与托盘行为，所有设置自动保存</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>系统</span></div>
+          <label class="switch-row">
+            <input type="checkbox" id="close-tray" checked>
+            <span class="switch"></span>
+            <span>关闭窗口时收进托盘</span>
+          </label>
+          <p class="hint mt">开启后点击窗口关闭按钮不会退出 XMAX，而是收进系统托盘继续在后台运行；需要彻底退出时右键托盘图标选择「退出 XMAX」。</p>
+          <label class="switch-row mt">
+            <input type="checkbox" id="clip-watch" checked>
+            <span class="switch"></span>
+            <span>后台自动读取剪贴板</span>
+          </label>
+          <p class="hint mt">窗口收在托盘或处于后台时，只要复制了抖音 / 快手 / 小红书 / B站 / 微博的分享链接，XMAX 会自动弹出到前台并询问是否下载。</p>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>背景壁纸</span>
+            <span class="hint" id="wall-name">系统渐变</span>
+          </div>
+          <div class="wall-grid" id="wall-grid"></div>
+          <div class="row between mt">
+            <span class="hint">内置 Apple 与华为官方原版壁纸（照片），也可使用本地图片</span>
+            <button class="btn ghost" id="wall-custom">选择本地图片</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>磨砂模糊度</span>
+            <span class="mono" id="wall-blur-val">18 px</span>
+          </div>
+          <input class="range" id="wall-blur" type="range" min="0" max="40" step="1" value="18">
+          <div class="row between mt">
+            <span class="hint">0 · 清晰背景</span>
+            <span class="hint">40 · 强磨砂</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>解析服务</span></div>
+          <div class="form-row">
+            <label>服务地址</label>
+            <input class="input" id="api-base" placeholder="http://127.0.0.1:8080/api/sv.php">
+          </div>
+          <p class="hint mt">分发到其他设备时填写该设备可访问的解析服务地址，修改后立即生效</p>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<div class="clip-bar" id="clip-bar" hidden>
+  <span class="clip-bar-ico"><span class="ico" style="--ico:url('../assets/icons/link.svg')"></span></span>
+  <div class="clip-bar-body">
+    <div class="clip-bar-title">
+      <span class="clip-badge" id="clip-bar-badge">链接</span>
+      <span id="clip-bar-title">剪贴板里发现一条分享链接</span>
+    </div>
+    <div class="clip-bar-url" id="clip-bar-url"></div>
+  </div>
+  <div class="clip-bar-actions">
+    <button class="btn primary sm" id="clip-bar-go">解析并下载</button>
+    <button class="btn ghost sm" id="clip-bar-fill">仅填入</button>
+    <button class="tip-x" id="clip-bar-x" title="不用了">×</button>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toast-wrap"></div>
+<script src="app.js"></script>
+<script src="modules/geogebra.js"></script>
+<script src="modules/telegraph.js"></script>
+<script src="modules/countdown.js"></script>
+</body>
+</html>

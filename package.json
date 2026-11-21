@@ -1,0 +1,62 @@
+{
+  "name": "xmax",
+  "version": "1.12.0",
+  "private": true,
+  "description": "XMAX - 个人工具箱",
+  "main": "main.js",
+  "author": "XMAX",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.xmax.toolbox",
+    "productName": "XMAX",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "lib/**/*",
+      "assets/**/*",
+      "!assets/pcl/**",
+      "!assets/axolotl/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/scripts",
+        "to": "scripts"
+      },
+      {
+        "from": "assets/pcl",
+        "to": "pcl"
+      },
+      {
+        "from": "assets/axolotl",
+        "to": "axolotl"
+      }
+    ],
+    "win": {
+      "icon": "assets/icon.png",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "XMAX-${version}-portable.exe"
+    }
+  }
+}

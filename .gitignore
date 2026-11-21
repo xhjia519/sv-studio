@@ -1,0 +1,11 @@
+# 依赖与构建产物
+node_modules/
+dist/
+
+# 本地测试与备份
+.tmp_bench/
+.backup-1.11.0/
+dev-profile/
+
+# 重型第三方启动器（约 175 MB）：打包时经 extraResources 从本地提供，不入库
+assets/axolotl/
