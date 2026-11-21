@@ -376,3 +376,19 @@ Electron 真实链路（`.tmp_bench\filedl_smoke.js`，开发版 + CDP，14/14 �
 6. 慢盘场景可考虑「边下边转存」：先写到本机临时盘再按顺序搬到目标盘，规避 U 盘随机写退化（代价是占一倍临时空间）。
 7. 续传目前只认 `etag` + 文件长度，后续可加 `Last-Modified` 与 MD5 校验，防止 CDN 换了内容却续传出错。
 8. 加速下载可考虑快盘多条目并行（2–3 条），以及「慢盘中转」——先写本机高速盘再搬到 U 盘（同后续建议 6），彻底绕开慢盘写入瓶颈；还可加下载完成后系统通知。
+
+
+---
+
+## 十一、开源声明与致谢
+
+XMAX 是一个工具箱壳子，以下核心能力来自现有开源项目，在此申明并致谢；各项目的许可协议归其原作者所有：
+
+| 上游项目 | 用途 | 集成方式 |
+| --- | --- | --- |
+| [jiuhunwl/short_videos](https://github.com/jiuhunwl/short_videos) | 短视频去水印解析（抖音 / 快手 / 小红书 / B站等直链 PHP 接口） | 本地部署为解析服务，桌面端经 HTTP 调用（默认 `http://127.0.0.1:8080/api/sv.php`） |
+| [Hex-Dragon/PCL2](https://github.com/Hex-Dragon/PCL2) | Plain Craft Launcher 2 —— Minecraft 启动器 | 内置于 `assets/pcl/`（含其 LICENCE.txt；v1.7 起按需求移除了硬编码的下载限制），随包发布 |
+| [Axolotl-Launcher/Axolotl](https://github.com/Axolotl-Launcher/Axolotl) | 基于 Modrinth App 构建的实例式 Minecraft 启动器 | 约 175 MB，打包时经 `extraResources` 本地提供（不入库），随包发布 |
+| [GeoGebra](https://www.geogebra.org/)（[源码](https://github.com/geogebra/geogebra)） | 数学图形计算器 | 集成官方 Apps 部署脚本 `assets/geogebra/deployggb.js` |
+
+其余功能（下载内核、批量任务、剪贴板识别、局域网手机下载、服务看护、中文电码、倒数日历等）为 XMAX 原生实现。
