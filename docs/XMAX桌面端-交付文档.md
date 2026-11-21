@@ -392,3 +392,10 @@ XMAX 是一个工具箱壳子，以下核心能力来自现有开源项目，在
 | [GeoGebra](https://www.geogebra.org/)（[源码](https://github.com/geogebra/geogebra)） | 数学图形计算器 | 集成官方 Apps 部署脚本 `assets/geogebra/deployggb.js` |
 
 其余功能（下载内核、批量任务、剪贴板识别、局域网手机下载、服务看护、中文电码、倒数日历等）为 XMAX 原生实现。
+
+
+### 许可
+
+- 本仓库自研代码以 MIT 许可发布（仓库根目录 `LICENSE`）；自研代码指 `main.js`、`preload.js`、`renderer/`、`lib/`、`docs/` 等。
+- 第三方组件按各自许可分发：short_videos（MIT）、GeoGebra（官方许可条款，非商业免费）、PCL2（自定义《PCL 分发有限许可》）、Axolotl（GPL-3.0-only，desktop packages）；逐项约束见仓库 `THIRD-PARTY-NOTICES.md`。
+- 注意：随包分发的 PCL2 为修改版，对外分发时需遵守《PCL 分发有限许可》对修改版的额外要求（名称规范、署名与赞助链接、公开源代码、正版劝导、界面色相等）；仅个人使用不受约束。
