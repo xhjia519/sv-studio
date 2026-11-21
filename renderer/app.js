@@ -498,6 +498,7 @@ async function doDownload() {
   }
 
   const taskId = `dl-${Date.now()}`;
+  const hadRunning = !!state.dl;
   state.dl = { taskId, path: null };
 
   const progress = $('dl-progress');
@@ -510,6 +511,7 @@ async function doDownload() {
   $('dl-cancel').hidden = false;
   $('dl-reveal').hidden = true;
   $('download-btn').disabled = true;
+  if (hadRunning) toast('上一个任务已转入后台继续下载，完成 / 失败都会弹提示', 'info');
 
   const filename = video.index ? `${video.title || 'video'}_P${video.index}` : (video.title || 'video');
 
@@ -521,11 +523,13 @@ async function doDownload() {
       connections: dlConnections(),
       taskId
     });
-    state.dl.path = res.path;
     state.lastSaved = res.path;
-    $('dl-bar').style.transform = 'scaleX(1)';
-    $('dl-hint').textContent = `已保存 · ${res.path}`;
-    $('dl-reveal').hidden = false;
+    if (state.dl && state.dl.taskId === taskId) {
+      state.dl.path = res.path;
+      $('dl-bar').style.transform = 'scaleX(1)';
+      $('dl-hint').textContent = `已保存 · ${res.path}`;
+      $('dl-reveal').hidden = false;
+    }
     const connInfo = res.connections ? ` · ${res.connections} 线程` : '';
     toast(`下载完成 · ${fmtBytes(res.bytes)}${connInfo}`, 'ok');
     if (res.diskMbps && res.diskMbps < 3.5) {
@@ -534,16 +538,22 @@ async function doDownload() {
   } catch (err) {
     const msg = tidyError(err);
     if (/已取消/.test(msg)) {
-      $('dl-hint').textContent = '下载已取消 · 再次点击「下载视频」可断点续传';
+      if (state.dl && state.dl.taskId === taskId) {
+        $('dl-hint').textContent = '下载已取消 · 再次点击「下载视频」可断点续传';
+      }
       toast('已取消下载', 'info');
     } else {
-      $('dl-hint').textContent = msg;
+      if (state.dl && state.dl.taskId === taskId) {
+        $('dl-hint').textContent = msg;
+      }
       toast(msg, 'err', 4600);
     }
   } finally {
-    $('dl-cancel').hidden = true;
     $('download-btn').disabled = false;
-    state.dl = null;
+    if (state.dl && state.dl.taskId === taskId) {
+      $('dl-cancel').hidden = true;
+      state.dl = null;
+    }
   }
 }
 
@@ -609,7 +619,7 @@ function renderMedia(data) {
 
 async function downloadOneMedia(url, filename, kind) {
   const taskId = `media-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-  state.dl = { taskId, path: null };
+  state.dl = { taskId, path: null, owner: 'media' };
   $('dl-track').classList.remove('indeterminate');
   resetProgressBar();
   const res = await window.sv.downloadMedia({
@@ -620,7 +630,7 @@ async function downloadOneMedia(url, filename, kind) {
     connections: dlConnections(),
     taskId
   });
-  state.dl.path = res.path;
+  if (state.dl && state.dl.taskId === taskId) state.dl.path = res.path;
   state.lastSaved = res.path;
   return res;
 }
@@ -677,8 +687,11 @@ async function downloadMediaGroups(groups, opts = {}) {
   }
 
   state.media.busy = false;
-  state.dl = null;
-  $('dl-cancel').hidden = true;
+  // 只有当前展示的仍是本组媒体下载时才回收界面；若中途发起了视频下载（state.dl 已易主），不覆盖它
+  if (state.dl && state.dl.owner === 'media') {
+    state.dl = null;
+    $('dl-cancel').hidden = true;
+  }
   $('media-all').disabled = false;
 
   if (ok) $('dl-reveal').hidden = false;
@@ -686,8 +699,12 @@ async function downloadMediaGroups(groups, opts = {}) {
   const summary = cancelled
     ? `已取消 · 已完成 ${ok}/${groups.length}`
     : `已下载 ${ok}/${groups.length}${fail ? ` · 失败 ${fail}` : ''}`;
-  $('dl-hint').textContent = summary;
-  if (ok && !cancelled) toast(summary, fail ? 'info' : 'ok');
+  if (state.dl && state.dl.owner === 'media') {
+    $('dl-hint').textContent = summary;
+    if (ok && !cancelled) toast(summary, fail ? 'info' : 'ok');
+  } else if (ok && !cancelled) {
+    toast(summary, fail ? 'info' : 'ok');
+  }
 }
 
 /* ---------------- 批量任务 ---------------- */
