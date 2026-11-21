@@ -14,7 +14,7 @@ XMAX 的部分核心能力来自现有开源项目，在此申明并致谢；各
 | 上游项目 | 用途 | 集成方式 |
 | --- | --- | --- |
 | [jiuhunwl/short_videos](https://github.com/jiuhunwl/short_videos) | 短视频去水印解析（抖音 / 快手 / 小红书 / B站等直链 PHP 接口） | 本地部署为解析服务，桌面端经 HTTP 调用（默认 `http://127.0.0.1:8080/api/sv.php`） |
-| [Hex-Dragon/PCL2](https://github.com/Hex-Dragon/PCL2) | Plain Craft Launcher 2 —— Minecraft 启动器 | 内置于 `assets/pcl/`（含其 LICENCE.txt；v1.7 起按需求移除了硬编码的下载限制），随包发布 |
+| [Hex-Dragon/PCL2](https://github.com/Hex-Dragon/PCL2) | Plain Craft Launcher 2 —— Minecraft 启动器 | 内置官方未修改版本（正式版 2.13.1.1）于 `assets/pcl/`（含其 LICENCE.txt），按轻度使用条款署名分发 |
 | [Axolotl-Launcher/Axolotl](https://github.com/Axolotl-Launcher/Axolotl) | 基于 Modrinth App 构建的实例式 Minecraft 启动器 | 约 175 MB，打包时经 `extraResources` 本地提供（不入库），随包发布 |
 | [GeoGebra](https://www.geogebra.org/)（[源码](https://github.com/geogebra/geogebra)） | 数学图形计算器 | 集成官方 Apps 部署脚本 `assets/geogebra/deployggb.js` |
 
@@ -24,6 +24,6 @@ XMAX 的部分核心能力来自现有开源项目，在此申明并致谢；各
 
 - 本仓库自研代码以 [MIT](LICENSE) 许可发布；
 - 第三方组件按各自许可分发，逐项约束与合规提示见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)；
-- 注意：随包分发的 PCL2 为修改版，对外分发时需遵守《PCL 分发有限许可》对修改版的额外要求；仅个人使用不受约束。
+- 随包分发的 PCL2 为官方未修改版本（正式版 2.13.1.1），按《PCL 分发有限许可》轻度使用条款署名分发。
 
 > 注意：`assets/axolotl/`（Axolotl 启动器便携版，约 175 MB）不入库，打包前需手动放置到该目录；PCL 已随仓库提供（`assets/pcl/`）。

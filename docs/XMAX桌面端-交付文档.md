@@ -1,6 +1,6 @@
 # XMAX 桌面端（Windows）交付文档
 
-> 更新日期：2026-11-20　版本：v1.12.0　平台：Windows 10/11 x64
+> 更新日期：2026-11-21　版本：v1.12.1　平台：Windows 10/11 x64
 > 一句话说明：**XMAX 是一个 Electron 个人工具箱，把短视频下载、文件加速下载、Minecraft 启动器、数学工具、编码转换、倒数日历、局域网手机下载等 14 个功能收在一个无边框窗口里，带托盘常驻。**
 > v1.10.0 重点：**重写下载内核**（网络并发取、磁盘单队列顺序落盘），解决「加线程没用、越加越慢、下载时卡顿」的问题，USB 慢盘实测提速约 2 倍。
 > v1.11.0 重点：**剪贴板自动识别**——软件挂在后台时自动读取剪贴板，发现受支持的分享链接就从托盘弹回前台，弹出一条确认卡，用户点「解析并下载」或「仅填入」。
@@ -12,13 +12,13 @@
 
 | 交付物 | 路径 | 说明 |
 | --- | --- | --- |
-| 便携版程序 | `D:\tools\sv-studio\dist\XMAX-1.12.0-portable.exe` | 138.1 MB，免安装，双击即用，首次启动会自解压 |
+| 便携版程序 | `D:\tools\sv-studio\dist\XMAX-1.12.1-portable.exe` | 约 138 MB，免安装，双击即用，首次启动会自解压 |
 | 源码工程 | `D:\tools\sv-studio` | Electron + 原生 HTML/CSS/JS |
 | 开发启动脚本 | `D:\tools\sv-studio\启动 XMAX.bat` | 直接调用 `node_modules\electron\dist\electron.exe` |
 | 配套解析服务 | `D:\projects\short_videos\api\sv.php` | 电脑端 PHP 解析接口，默认被 App 调用 |
 | 配套安卓版 | `D:\projects\short_videos\XMAX视频下载-v1.3.apk` | 已内置解析，手机可不连电脑（详见其单独文档） |
 
-历史版本（可删）：`dist` 下另有 `XMAX-1.6.0 / 1.7.0 / 1.8.0 / 1.9.0 / 1.10.0 / 1.11.0-portable.exe` 与 `win-unpacked` 未打包目录。
+历史版本（可删）：`dist` 下另有 `XMAX-1.6.0 / 1.7.0 / 1.8.0 / 1.9.0 / 1.10.0 / 1.11.0 / 1.12.0-portable.exe` 与 `win-unpacked` 未打包目录。
 
 ---
 
@@ -49,7 +49,7 @@
 | 媒体工具 | 批量任务 | 读取 TXT 链接列表逐条解析下载，已存在文件自动跳过 |
 | 媒体工具 | 任务管理 | 汇总历史任务结果，失败项一键重新解析 |
 | 媒体工具 | B站收藏夹 | 用 SESSDATA 抓取收藏夹全部视频短链，导出 TXT 送入批量下载 |
-| 游戏 | Minecraft | 内置 PCL（Plain Craft Launcher 2），已移除硬编码的游戏本体下载限制 |
+| 游戏 | Minecraft | 内置官方原版 PCL（Plain Craft Launcher 2），未做修改 |
 | 游戏 | Axolotl | 内置 Axolotl 便携版，基于 Modrinth 的实例式启动器 |
 | 学习与效率 | GeoGebra | 离线 GeoGebra 图形计算器，可调坐标轴/网格/工具栏/代数输入 |
 | 学习与效率 | 中文电码 | 汉字与四位标准电码双向转换，内置数据表离线可用 |
@@ -163,7 +163,7 @@
 ### 6. 游戏启动器
 
 - PCL 与 Axolotl 均为打包时通过 `extraResources` 释放到程序目录（`resources/pcl`、`resources/axolotl`），不打包进 asar。
-- PCL 已按需求移除硬编码的「禁止下载」逻辑，可正常下载游戏本体。
+- PCL 为官方未修改版本（正式版 2.13.1.1），PCL 自身的下载策略与赞助体系保持原样。
 - 两个启动器互相独立，可并行使用。
 
 ### 7. GeoGebra / 中文电码
@@ -269,6 +269,7 @@ npm run dist         # electron-builder --win portable
 | v1.10.0 | **下载内核重写**：网络并发取 + 磁盘单队列顺序落盘，线程数与盘速自动匹配；keep-alive 连接复用；断点续传重做；进度事件节流与 rAF 合并，消除下载时界面卡顿；批量下载从 PowerShell+curl 改为进程内原生实现；磁盘写入错误中文化 |
 | v1.11.0 | **剪贴板自动识别**：后台驻留时轮询剪贴板，识别到受支持平台链接就弹回前台并给一条磨砂确认卡（解析并下载 / 仅填入 / 忽略）；同一链接只提醒一次，前台时不打扰；托盘菜单加「从剪贴板解析」；偏好设置加监听开关 |
 | v1.12.0 | **加速下载（第 14 个工具）**：任意 http(s) 文件直链直接复用 v1.10 多连接分片内核；文件名智能推导（Content-Disposition / Content-Type 补后缀）；Referer 自动注入；已存在跳过 / 覆盖；断点续传与取消；多行链接逐条排队；不支持 Range 时单流兑底；保存目录独立配置 `fileOutDir` |
+| v1.12.1 | PCL2 换回官方原版发布版本（2.13.1.1，未修改），按《PCL 分发有限许可》轻度使用条款分发；清理修改版遗留 DLL；仓库新增 LICENSE（MIT）与 THIRD-PARTY-NOTICES，README/文档补齐开源声明 |
 
 ---
 
@@ -387,7 +388,7 @@ XMAX 是一个工具箱壳子，以下核心能力来自现有开源项目，在
 | 上游项目 | 用途 | 集成方式 |
 | --- | --- | --- |
 | [jiuhunwl/short_videos](https://github.com/jiuhunwl/short_videos) | 短视频去水印解析（抖音 / 快手 / 小红书 / B站等直链 PHP 接口） | 本地部署为解析服务，桌面端经 HTTP 调用（默认 `http://127.0.0.1:8080/api/sv.php`） |
-| [Hex-Dragon/PCL2](https://github.com/Hex-Dragon/PCL2) | Plain Craft Launcher 2 —— Minecraft 启动器 | 内置于 `assets/pcl/`（含其 LICENCE.txt；v1.7 起按需求移除了硬编码的下载限制），随包发布 |
+| [Hex-Dragon/PCL2](https://github.com/Hex-Dragon/PCL2) | Plain Craft Launcher 2 —— Minecraft 启动器 | 内置官方未修改版本（正式版 2.13.1.1）于 `assets/pcl/`（含其 LICENCE.txt），按轻度使用条款署名分发 |
 | [Axolotl-Launcher/Axolotl](https://github.com/Axolotl-Launcher/Axolotl) | 基于 Modrinth App 构建的实例式 Minecraft 启动器 | 约 175 MB，打包时经 `extraResources` 本地提供（不入库），随包发布 |
 | [GeoGebra](https://www.geogebra.org/)（[源码](https://github.com/geogebra/geogebra)） | 数学图形计算器 | 集成官方 Apps 部署脚本 `assets/geogebra/deployggb.js` |
 
@@ -398,4 +399,4 @@ XMAX 是一个工具箱壳子，以下核心能力来自现有开源项目，在
 
 - 本仓库自研代码以 MIT 许可发布（仓库根目录 `LICENSE`）；自研代码指 `main.js`、`preload.js`、`renderer/`、`lib/`、`docs/` 等。
 - 第三方组件按各自许可分发：short_videos（MIT）、GeoGebra（官方许可条款，非商业免费）、PCL2（自定义《PCL 分发有限许可》）、Axolotl（GPL-3.0-only，desktop packages）；逐项约束见仓库 `THIRD-PARTY-NOTICES.md`。
-- 注意：随包分发的 PCL2 为修改版，对外分发时需遵守《PCL 分发有限许可》对修改版的额外要求（名称规范、署名与赞助链接、公开源代码、正版劝导、界面色相等）；仅个人使用不受约束。
+- 随包分发的 PCL2 为官方未修改版本（正式版 2.13.1.1），按《PCL 分发有限许可》轻度使用条款署名分发。

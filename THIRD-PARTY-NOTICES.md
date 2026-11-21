@@ -18,11 +18,13 @@
 
 ## 随打包版本分发、不入库的第三方程序
 
-### Plain Craft Launcher 2 — 《PCL 分发有限许可》（自定义许可）
+### Plain Craft Launcher 2 — 官方原版（《PCL 分发有限许可》轻度使用）
 
 - 文件：`assets/pcl/`（其 `LICENCE.txt` 原文随包保留）
 - 来源：<https://github.com/Hex-Dragon/PCL2>
-- 说明：PCL2 使用自定义分发许可，本仓库不含其源码。注意：当前随包分发的 PCL2 为移除硬编码下载限制的修改版；如需对外分发，请阅读并遵守《PCL 分发有限许可》对修改版的额外要求（名称规范、关于页署名与赞助链接、公开源代码、正版购买劝导、界面色相等）。仅个人使用不在该条款约束范围内。
+- 内置版本：正式版 2.13.1.1（构建 408），未做任何修改
+- SHA256：`30EB93C62FC51EDE0898648E67455478A3D5A4F279938AE65AEC77B84CB9703F`
+- 说明：按《PCL 分发有限许可》的轻度使用条款分发未修改版本：已在 README / 本文档 / 应用内给出署名，且 XMAX 与 PCL 名称无混淆；不用于商业倒卖。
 
 ### Axolotl Launcher — GPL-3.0-only（desktop packages）
 
