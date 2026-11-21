@@ -41,6 +41,7 @@ const ICON = (name) => `../assets/icons/${name}.svg`;
 const taskIcon = (name) => `style="--ico:url('${ICON(name)}')"`;
 
 const PLATFORM_RULES = [
+  { label: '视频号', test: /weixin\.qq\.com\/sph|channels\.weixin/i },
   { label: '抖音', test: /douyin|iesdouyin/i },
   { label: '快手', test: /kuaishou/i },
   { label: '小红书', test: /xiaohongshu|xhslink/i },
