@@ -1,8 +1,8 @@
 # XMAX · 个人工具箱
 
-Electron 桌面端（Windows）：短视频解析下载、文件加速下载、Minecraft / Axolotl 启动器、GeoGebra、中文电码、倒数日历、局域网手机下载、服务看护等 14 个工具，无边框窗口 + 托盘常驻。
+Electron 桌面端（Windows）：短视频解析下载、文件加速下载、视频压缩、关机清理、Minecraft / Axolotl 启动器、GeoGebra、中文电码、倒数日历、局域网手机下载、服务看护等 16 个工具，无边框窗口 + 托盘常驻。
 
-- 当前版本：v1.12.0（新增「加速下载」：任意 http(s) 文件直链多线程分片加速下载，断点续传、多行排队）
+- 当前版本：v1.17.0（新增「抖音热评」：解析抖音视频后可看评论区相对高赞评论，支持复制全部；上一版 v1.16 的「关机清理」提供定时关机 / 重启与临时目录、回收站清理）
 - 完整交付文档：[docs/XMAX桌面端-交付文档.md](docs/XMAX桌面端-交付文档.md)
 - 开发运行：`npm install` 后 `npm start`（先退出托盘里的 XMAX，否则单实例锁拦截）
 - 打包：`npm run dist`（electron-builder portable，产物在 `dist/`）

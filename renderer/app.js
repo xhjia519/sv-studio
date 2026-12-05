@@ -20,7 +20,14 @@ const state = {
   media: { groups: [], busy: false },
   lastSaved: null,
   lan: { running: false, port: 0, urls: [] },
-  filedl: { items: new Map(), running: false }
+  filedl: { items: new Map(), running: false },
+  // 视频压缩（v1.15）
+  vzip: { tasks: [], running: false, paused: false, logs: [], summary: null, tools: null, outputRoot: '' },
+  // 解析结果里的多档画质（v1.14），空数组表示该平台/视频只有一条直链
+  qualities: [],
+  qualityKey: '',
+  // 并行任务小窗（v1.14）：key = `parse:<taskId>` / `filedl:<id>`
+  dock: { rows: new Map(), folded: false, timer: null }
 };
 
 const WALLPAPERS = [
@@ -169,6 +176,8 @@ function go(page) {
   }
   if (page === 'tasks') loadTasks();
   if (page === 'lan') refreshLan();
+  if (page === 'shutdown') refreshShutdown();
+  if (page === 'comments') cmtOnEnter();
   const view = LAUNCHER_VIEWS.find((v) => v.page === page);
   if (view) refreshLauncher(view);
   window.dispatchEvent(new CustomEvent('xmax:page', { detail: { page } }));
@@ -343,6 +352,7 @@ async function doParse() {
     return;
   }
   setParsing(true);
+  state.parseText = text;
   $('parse-empty').hidden = true;
   $('result-card').hidden = true;
   try {
@@ -411,24 +421,70 @@ function renderResult(data) {
   }
 
   $('dl-progress').hidden = true;
+  // 画质选项：解析服务给了多档码流才出现（抖音常见 原画 / 1080p / 720p / 540p）
+  renderQualityPick(data);
   $('download-btn').disabled = false;
   $('download-btn').hidden = !(data.url || state.videos.length);
+  $('cmt-btn').hidden = !/抖音|douyin|bilibili|b站/i.test(data.platform || '');
   $('out-dir-label').textContent = state.config.outDir;
 
   renderMedia(data);
+}
+
+function qualityText(q) {
+  if (!q) return '原画';
+  if (!q.size) return q.label;
+  return `${q.label} · ${q.estimated ? '约 ' : ''}${fmtBytes(q.size)}`;
+}
+
+/* 画质下拉（v1.14）：抖音原画是最高码流，3 分钟竖屏视频常见 50 MB 以上，
+   同一视频的 720p/540p 档位往往只有它的三分之一到一半，选档即省体积 */
+function renderQualityPick(data) {
+  const list = Array.isArray(data && data.qualities) ? data.qualities : [];
+  state.qualities = list;
+  const wrap = $('quality-pick-wrap');
+  const select = $('quality-pick');
+  select.innerHTML = '';
+  if (list.length < 2) {
+    wrap.hidden = true;
+    state.qualityKey = '';
+    return;
+  }
+
+  // 记住上次选的档位：不想每次都被原画撑爆硬盘
+  const prefer = (state.config && state.config.download && state.config.download.quality) || '';
+  const hit = list.find((q) => q.key === prefer);
+  state.qualityKey = (hit && hit.key) || list[0].key;
+
+  list.forEach((q) => {
+    const opt = document.createElement('option');
+    opt.value = q.key;
+    opt.textContent = qualityText(q);
+    select.appendChild(opt);
+  });
+  select.value = state.qualityKey;
+  wrap.hidden = false;
+}
+
+function currentQuality() {
+  const list = state.qualities || [];
+  if (!list.length) return null;
+  return list.find((q) => q.key === state.qualityKey) || list[0];
 }
 
 function currentVideo() {
   if (state.videos.length > 1) {
     const i = Number($('video-select').value) || 0;
     const v = state.videos[i];
-    if (v) return { url: v.url, title: v.title || state.parsed.title, index: i + 1 };
+    if (v) return { url: v.url, title: v.title || state.parsed.title, index: i + 1, quality: null };
   }
   if (state.parsed) {
+    const q = currentQuality();
     return {
-      url: state.parsed.url || (state.videos[0] && state.videos[0].url),
+      url: (q && q.url) || state.parsed.url || (state.videos[0] && state.videos[0].url),
       title: state.parsed.title,
-      index: state.videos.length === 1 ? 1 : 0
+      index: state.videos.length === 1 ? 1 : 0,
+      quality: q
     };
   }
   return null;
@@ -462,6 +518,8 @@ function queueProgressPaint(p) {
     const data = dlPending;
     dlPending = null;
     if (!data) return;
+    // 任务已经收尾（进度条收起）就不再被迟到的进度事件改写成"还在下"
+    if ($('dl-progress').classList.contains('is-done')) return;
     const track = $('dl-track');
     const bar = $('dl-bar');
     const stat = $('dl-stat');
@@ -504,6 +562,7 @@ async function doDownload() {
 
   const progress = $('dl-progress');
   progress.hidden = false;
+  progress.classList.remove('is-done');
   $('dl-track').classList.remove('indeterminate');
   resetProgressBar();
   $('dl-name').textContent = video.title || 'video.mp4';
@@ -514,7 +573,11 @@ async function doDownload() {
   $('download-btn').disabled = true;
   if (hadRunning) toast('上一个任务已转入后台继续下载，完成 / 失败都会弹提示', 'info');
 
-  const filename = video.index ? `${video.title || 'video'}_P${video.index}` : (video.title || 'video');
+  // 非原画档位在文件名上标一下，免得和原画混在一起分不清
+  const qTag = video.quality && video.quality.key !== 'original' ? `_${video.quality.label}` : '';
+  const filename = video.index
+    ? `${video.title || 'video'}_P${video.index}${qTag}`
+    : (video.title || 'video') + qTag;
 
   try {
     const res = await window.sv.download({
@@ -522,7 +585,10 @@ async function doDownload() {
       outDir: state.config.outDir,
       filename,
       connections: dlConnections(),
-      taskId
+      taskId,
+      // 掉线时主进程用这条分享链接重新解析拿新直链（直链本身有签名时效）
+      sourceUrl: (state.parsed && state.parsed.sourceUrl) || $('link-input').value.trim(),
+      quality: state.qualityKey
     });
     state.lastSaved = res.path;
     if (state.dl && state.dl.taskId === taskId) {
@@ -530,9 +596,13 @@ async function doDownload() {
       $('dl-bar').style.transform = 'scaleX(1)';
       $('dl-hint').textContent = `已保存 · ${res.path}`;
       $('dl-reveal').hidden = false;
+      $('dl-stat').textContent = `${fmtBytes(res.bytes)}${res.connections ? ` · ${res.connections} 线程` : ''}${res.resumed ? ' · 已续传' : ''}`;
+      // 任务结束就收起进度条：满格进度条一直挂着会让人以为还没下完
+      progress.classList.add('is-done');
     }
     const connInfo = res.connections ? ` · ${res.connections} 线程` : '';
-    toast(`下载完成 · ${fmtBytes(res.bytes)}${connInfo}`, 'ok');
+    const reconnect = res.refreshed ? ` · 重连 ${res.refreshed} 次` : '';
+    toast(`下载完成 · ${fmtBytes(res.bytes)}${connInfo}${reconnect}`, 'ok');
     if (res.diskMbps && res.diskMbps < 3.5) {
       toast(`保存盘写入只有 ${res.diskMbps} MB/s，换到本机固态盘会明显更快`, 'info', 6000);
     }
@@ -541,11 +611,15 @@ async function doDownload() {
     if (/已取消/.test(msg)) {
       if (state.dl && state.dl.taskId === taskId) {
         $('dl-hint').textContent = '下载已取消 · 再次点击「下载视频」可断点续传';
+        $('dl-stat').textContent = '';
+        progress.classList.add('is-done');
       }
       toast('已取消下载', 'info');
     } else {
       if (state.dl && state.dl.taskId === taskId) {
         $('dl-hint').textContent = msg;
+        $('dl-stat').textContent = '';
+        progress.classList.add('is-done');
       }
       toast(msg, 'err', 4600);
     }
@@ -556,6 +630,584 @@ async function doDownload() {
       state.dl = null;
     }
   }
+}
+
+/* ---------------- 并行任务小窗（v1.14） ---------------- */
+// 解析下载开始新任务时，上一条会自动转入后台继续下；加速下载本身也会并行多条。
+// 界面只跟最新一条，其余的肉眼看不见——这里把它们汇总到右下角一个小窗：
+// 跨页面可见、可折叠，任务结束收起进度条并在 8 秒后自动消失。
+const DOCK_LINGER_MS = 8000;
+
+const DOCK_STATUS = {
+  active: { label: '下载中', cls: 'live' },
+  queued: { label: '排队中', cls: 'soft' },
+  done: { label: '已完成', cls: 'ok' },
+  fail: { label: '失败', cls: 'err' },
+  cancel: { label: '已取消', cls: 'soft' }
+};
+
+let dockFrame = null;
+
+function dockSchedule() {
+  if (dockFrame) return;
+  dockFrame = requestAnimationFrame(() => {
+    dockFrame = null;
+    dockPaint();
+  });
+}
+
+function dockSet(key, patch) {
+  const prev = state.dock.rows.get(key);
+  if (!prev && !patch) return;
+  state.dock.rows.set(key, Object.assign({
+    key, status: 'active', percent: null, received: 0, total: 0, speed: 0,
+    path: '', error: '', note: '', doneAt: 0
+  }, prev, patch));
+  dockSchedule();
+}
+
+function dockStart(key, patch) {
+  dockSet(key, Object.assign({ doneAt: 0 }, patch));
+}
+
+function dockEnd(key, patch) {
+  if (!state.dock.rows.has(key)) return; // 没登记过的任务（如图集图片）不进小窗
+  dockSet(key, Object.assign({ status: 'done', speed: 0, doneAt: Date.now() }, patch));
+}
+
+function dockCancel(row) {
+  if (row.source === 'filedl' && typeof window.sv.filedlCancel === 'function') window.sv.filedlCancel(row.id);
+  else window.sv.cancelDownload(row.id);
+}
+
+function dockToggleFold() {
+  state.dock.folded = !state.dock.folded;
+  dockPaint();
+}
+
+function dockEnsureRow(row) {
+  const body = $('p-dock-body');
+  let el = body.querySelector(`[data-dock="${row.key}"]`);
+  if (el) return el;
+  el = document.createElement('div');
+  el.className = 'p-row';
+  el.dataset.dock = row.key;
+  el.innerHTML = [
+    '<div class="p-row-top">',
+    '  <span class="p-row-name ellipsis"></span>',
+    '  <span class="badge p-row-badge">下载中</span>',
+    '</div>',
+    '<div class="progress p-row-track"><i></i></div>',
+    '<div class="p-row-bot">',
+    '  <span class="hint mono p-row-info">—</span>',
+    '  <span class="p-row-acts">',
+    '    <button class="mini p-row-cancel">取消</button>',
+    '    <button class="mini p-row-reveal" hidden>打开</button>',
+    '  </span>',
+    '</div>'
+  ].join('');
+  body.appendChild(el);
+  return el;
+}
+
+function dockPaintRow(row) {
+  const el = dockEnsureRow(row);
+  const st = DOCK_STATUS[row.status] || DOCK_STATUS.active;
+  const nameEl = el.querySelector('.p-row-name');
+  nameEl.textContent = row.name || row.url || '任务';
+  nameEl.title = row.url || row.name || '';
+  const badge = el.querySelector('.p-row-badge');
+  badge.textContent = st.label;
+  badge.className = `badge p-row-badge ${st.cls}`;
+
+  // 进度条只在传输中出现；结束就收起，别留一条满格条让人以为没下完
+  const track = el.querySelector('.p-row-track');
+  const live = row.status === 'active' || row.status === 'queued';
+  track.hidden = !live;
+  if (live) {
+    const indeterminate = row.status === 'queued' || !row.total;
+    track.classList.toggle('indeterminate', indeterminate);
+    if (!indeterminate) {
+      track.querySelector('i').style.transform = `scaleX(${Math.min(1, (row.percent || 0) / 100)})`;
+    }
+  }
+
+  const info = el.querySelector('.p-row-info');
+  if (row.status === 'active' && row.note) {
+    // 重连 / 重新解析这类临时状态优先显示，等下一次进度事件覆盖回速度
+    info.textContent = row.note;
+    info.classList.add('is-note');
+  } else if (row.status === 'active') {
+    info.classList.remove('is-note');
+    const totalPart = row.total ? ` / ${fmtBytes(row.total)}` : '';
+    const eta = row.total && row.speed ? fmtEta((row.total - row.received) / row.speed) : '';
+    const bits = [`${fmtBytes(row.received)}${totalPart}`, `${fmtBytes(row.speed)}/s`];
+    if (eta) bits.push(`剩 ${eta}`);
+    info.textContent = bits.join(' · ');
+  } else if (row.status === 'done') {
+    info.textContent = row.total ? fmtBytes(row.total) : '已保存';
+  } else if (row.status === 'queued') {
+    info.textContent = '排队中…';
+  } else {
+    info.textContent = row.error || '';
+  }
+
+  el.querySelector('.p-row-cancel').hidden = !(row.status === 'active' || row.status === 'queued');
+  el.querySelector('.p-row-reveal').hidden = !row.path;
+}
+
+function dockPaint() {
+  const dockEl = $('p-dock');
+  const body = $('p-dock-body');
+  if (!dockEl || !body) return;
+
+  const rows = [...state.dock.rows.values()];
+  if (!rows.length) {
+    dockEl.hidden = true;
+    body.innerHTML = '';
+    return;
+  }
+
+  dockEl.hidden = false;
+  const running = rows.filter((r) => !r.doneAt);
+  const speed = running.reduce((sum, r) => sum + (r.speed || 0), 0);
+  $('p-dock-title').textContent = running.length ? `并行任务 · ${running.length} 个下载中` : '并行任务 · 已全部结束';
+  $('p-dock-sum').textContent = running.length && speed ? `${fmtBytes(speed)}/s` : '';
+  dockEl.classList.toggle('is-fold', !!state.dock.folded);
+  $('p-dock-fold').textContent = state.dock.folded ? '+' : '–';
+
+  rows.forEach(dockPaintRow);
+  // 到期的结束行整条移除
+  body.querySelectorAll('[data-dock]').forEach((el) => {
+    if (!state.dock.rows.has(el.dataset.dock)) el.remove();
+  });
+  dockArmPrune();
+}
+
+function dockArmPrune() {
+  if (state.dock.timer) return;
+  if (![...state.dock.rows.values()].some((r) => r.doneAt)) return;
+  state.dock.timer = setTimeout(() => {
+    state.dock.timer = null;
+    const now = Date.now();
+    let dropped = false;
+    for (const [key, row] of state.dock.rows) {
+      if (row.doneAt && now - row.doneAt >= DOCK_LINGER_MS) {
+        state.dock.rows.delete(key);
+        dropped = true;
+      }
+    }
+    if (dropped) dockPaint();
+    dockArmPrune();
+  }, 800);
+}
+
+/* ---------------- 视频压缩（v1.15） ---------------- */
+function vzipCfg() {
+  return (state.config && state.config.videoZip) || {};
+}
+
+function vzipDuration(seconds) {
+  if (!(seconds > 0)) return '-';
+  const total = Math.round(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+    : `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function vzipBitrate(info) {
+  const bps = info && (info.videoBitrate || info.formatBitrate);
+  return bps ? `${(bps / 1000000).toFixed(1)} Mb/s` : '-';
+}
+
+function vzipApplyConfig() {
+  const cfg = vzipCfg();
+  $('vzip-threshold').value = String(cfg.thresholdMb != null ? cfg.thresholdMb : 500);
+  $('vzip-profile').value = cfg.profile || 'balanced';
+  $('vzip-container').value = cfg.container || 'mkv';
+  $('vzip-recursive').checked = cfg.recursive !== false;
+  $('vzip-gpu').checked = !!cfg.useGpu;
+  $('vzip-output-mode').value = cfg.outputMode || 'auto';
+  $('vzip-output-label').textContent = cfg.outputDir || '';
+  $('vzip-original').value = cfg.originalAction || 'keep';
+  $('vzip-ffmpeg-dir').value = cfg.ffmpegDir || '';
+  $('vzip-cpu').value = String(cfg.maxConcurrencyCpu || 1);
+  $('vzip-gpu-threads').value = String(cfg.maxConcurrencyGpu || 2);
+  $('vzip-pcm').checked = cfg.transcodePcmAudio !== false;
+  $('vzip-vmaf').checked = !!cfg.verifyVmaf;
+  $('vzip-lowbitrate').checked = cfg.skipLowBitrate !== false;
+  $('vzip-folder').textContent = cfg.lastFolder || '尚未选择文件夹';
+}
+
+async function vzipPatch(patch) {
+  await patchConfig({ videoZip: patch });
+  vzipApplyConfig();
+}
+
+async function vzipRefreshEngine() {
+  if (typeof window.sv.vzipStatus !== 'function') return;
+  try {
+    const tools = await window.sv.vzipStatus();
+    state.vzip.tools = tools;
+    $('vzip-engine').textContent = tools.ffmpeg && tools.ffprobe ? 'ffmpeg 已就绪' : '缺少 ffmpeg / ffprobe';
+    $('vzip-engine').classList.toggle('ok', !!(tools.ffmpeg && tools.ffprobe));
+    $('vzip-engine').title = `ffmpeg: ${tools.ffmpeg || '未找到'}\nffprobe: ${tools.ffprobe || '未找到'}`;
+  } catch (err) {
+    $('vzip-engine').textContent = 'ffmpeg 检测失败';
+    $('vzip-engine').title = tidyError(err);
+  }
+}
+
+async function vzipRefreshOutput() {
+  const root = vzipCfg().lastFolder || '';
+  if (!root || typeof window.sv.vzipOutputDir !== 'function') return;
+  try {
+    state.vzip.outputRoot = await window.sv.vzipOutputDir(root);
+  } catch { state.vzip.outputRoot = ''; }
+}
+
+function vzipRenderRow(row, task) {
+  const info = task.info || {};
+  row.querySelector('.vzip-name').textContent = task.name || task.src;
+  row.querySelector('.vzip-name').title = [task.src, task.message, task.outPath].filter(Boolean).join('\n');
+  row.children[2].textContent = fmtBytes(task.size);
+  row.children[3].textContent = vzipDuration(info.durationS);
+  row.children[4].textContent = info.width && info.height ? `${info.width}×${info.height}` : '-';
+  row.children[5].textContent = `${info.videoCodec || '-'}${info.hdr ? ' · HDR' : ''}`;
+  row.children[6].textContent = vzipBitrate(info);
+  const stateEl = row.querySelector('.vzip-state');
+  stateEl.textContent = task.stateLabel || task.state;
+  stateEl.className = `vzip-state ${task.state}`;
+  stateEl.title = task.message || '';
+  const track = row.querySelector('.vzip-track');
+  const isEncoding = task.state === 'encoding' || task.state === 'verifying';
+  track.hidden = !isEncoding;  // 结束就收起进度条，不留满格条误导
+  if (isEncoding) track.querySelector('i').style.transform = `scaleX(${Math.min(1, (task.progress || 0) / 100)})`;
+
+  const check = row.querySelector('input[type="checkbox"]');
+  check.checked = !!task.selected;
+  check.disabled = state.vzip.running;
+}
+
+function vzipRender() {
+  const tasks = state.vzip.tasks;
+  const rows = $('vzip-rows');
+  rows.innerHTML = '';
+  tasks.forEach((task) => {
+    const row = document.createElement('div');
+    row.className = 'vzip-tr';
+    row.dataset.key = task.key;
+    row.innerHTML = [
+      '<span><input type="checkbox" class="vzip-pick-one" checked></span>',
+      '<span class="vzip-name"></span>',
+      '<span></span><span></span><span></span><span></span><span></span>',
+      '<span class="vzip-state"></span>',
+      '<span><div class="progress vzip-track" hidden><i></i></div></span>'
+    ].join('');
+    row.querySelector('.vzip-pick-one').addEventListener('change', (e) => {
+      task.selected = e.target.checked;
+      vzipSummary();
+    });
+    rows.appendChild(row);
+    vzipRenderRow(row, task);
+  });
+
+  $('vzip-table').hidden = !tasks.length;
+  $('vzip-empty').hidden = !!tasks.length;
+  $('vzip-count').textContent = tasks.length
+    ? `${tasks.length} 个文件 · 共 ${fmtBytes(tasks.reduce((n, t) => n + t.size, 0))}`
+    : '尚未扫描';
+  const all = $('vzip-all');
+  all.checked = !!tasks.length && tasks.every((t) => t.selected);
+  all.disabled = state.vzip.running;
+  $('vzip-pause').textContent = state.vzip.paused ? '继续' : '暂停';
+  $('vzip-pause').disabled = !state.vzip.running;
+  $('vzip-stop').disabled = !state.vzip.running;
+  $('vzip-start').disabled = state.vzip.running || !tasks.some((t) => t.selected && t.state === 'pending');
+  vzipSummary();
+}
+
+function vzipSummary() {
+  const selected = state.vzip.tasks.filter((t) => t.selected);
+  const bytes = selected.reduce((n, t) => n + t.size, 0);
+  $('vzip-summary').textContent = selected.length
+    ? `已选 ${selected.length} 个 · ${fmtBytes(bytes)}`
+    : '尚未选择任务';
+}
+
+let vzipFrame = null;
+function vzipSchedulePaint() {
+  if (vzipFrame) return;
+  vzipFrame = requestAnimationFrame(() => {
+    vzipFrame = null;
+    state.vzip.tasks.forEach((task) => {
+      const row = $('vzip-rows').querySelector(`[data-key="${CSS.escape(task.key)}"]`);
+      if (row) vzipRenderRow(row, task);
+    });
+    const done = state.vzip.tasks.filter((t) => t.state === 'done').length;
+    $('vzip-overall-bar').style.transform = `scaleX(${
+      state.vzip.tasks.length ? done / state.vzip.tasks.length : 0
+    })`;
+  });
+}
+
+function vzipHandleTask(task) {
+  if (!task || !task.key) return;
+  const idx = state.vzip.tasks.findIndex((t) => t.key === task.key);
+  if (idx >= 0) state.vzip.tasks[idx] = Object.assign({}, state.vzip.tasks[idx], task);
+  else state.vzip.tasks.push(task);
+  vzipSchedulePaint();
+}
+
+function vzipHandleLog(line) {
+  state.vzip.logs.push(String(line || ''));
+  if (state.vzip.logs.length > 500) state.vzip.logs.shift();
+  const box = $('vzip-logbox');
+  if (!box.hidden) {
+    box.textContent = state.vzip.logs.join('\n');
+    box.scrollTop = box.scrollHeight;
+  }
+}
+
+function vzipHandleDone(summary) {
+  state.vzip.running = false;
+  state.vzip.paused = false;
+  state.vzip.summary = summary;
+  const saved = fmtBytes(summary.saved || 0);
+  $('vzip-summary').textContent =
+    `完成 ${summary.done} · 跳过 ${summary.skipped} · 失败 ${summary.failed} · 省下 ${saved}`;
+  $('vzip-pause').disabled = true;
+  $('vzip-stop').disabled = true;
+  $('vzip-start').disabled = !state.vzip.tasks.some((t) => t.selected && t.state === 'pending');
+  vzipSchedulePaint();
+  toast(`压缩结束 · 省下 ${saved}`, 'ok', 4200);
+}
+
+async function vzipScan() {
+  const root = $('vzip-folder').textContent.trim();
+  if (!root || root === '尚未选择文件夹') {
+    toast('请先选择要扫描的文件夹', 'err');
+    return;
+  }
+  const btn = $('vzip-scan');
+  btn.disabled = true;
+  btn.textContent = '扫描中…';
+  try {
+    const res = await window.sv.vzipScan({
+      root,
+      thresholdMb: Number($('vzip-threshold').value) || 500,
+      recursive: $('vzip-recursive').checked
+    });
+    state.vzip.tasks = res.tasks || [];
+    state.vzip.summary = null;
+    $('vzip-overall-bar').style.transform = 'scaleX(0)';
+    await vzipRefreshOutput();
+    vzipRender();
+    toast(`扫描完成 · ${state.vzip.tasks.length} 个文件`, 'ok');
+  } catch (err) {
+    toast(tidyError(err), 'err', 4600);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '扫描';
+  }
+}
+
+async function vzipStart() {
+  if (!state.vzip.tasks.some((t) => t.selected && t.state === 'pending')) {
+    toast('没有待压缩的任务', 'err');
+    return;
+  }
+  try {
+    await vzipPatch({
+      thresholdMb: Number($('vzip-threshold').value) || 500,
+      profile: $('vzip-profile').value,
+      container: $('vzip-container').value,
+      recursive: $('vzip-recursive').checked,
+      useGpu: $('vzip-gpu').checked,
+      outputMode: $('vzip-output-mode').value,
+      originalAction: $('vzip-original').value,
+      ffmpegDir: $('vzip-ffmpeg-dir').value.trim(),
+      maxConcurrencyCpu: Number($('vzip-cpu').value) || 1,
+      maxConcurrencyGpu: Number($('vzip-gpu-threads').value) || 2,
+      transcodePcmAudio: $('vzip-pcm').checked,
+      verifyVmaf: $('vzip-vmaf').checked,
+      skipLowBitrate: $('vzip-lowbitrate').checked
+    });
+    state.vzip.running = true;
+    state.vzip.paused = false;
+    state.vzip.logs = [];
+    await vzipRefreshEngine();
+    await vzipRefreshOutput();
+    await window.sv.vzipStart({ tasks: state.vzip.tasks, root: vzipCfg().lastFolder });
+    vzipRender();
+  } catch (err) {
+    state.vzip.running = false;
+    toast(tidyError(err), 'err', 5200);
+    vzipRender();
+  }
+}
+
+async function vzipPauseToggle() {
+  try {
+    if (state.vzip.paused) await window.sv.vzipResume();
+    else await window.sv.vzipPause();
+    state.vzip.paused = !state.vzip.paused;
+    vzipRender();
+  } catch (err) {
+    toast(tidyError(err), 'err');
+  }
+}
+
+async function vzipStop() {
+  try {
+    await window.sv.vzipStop();
+    toast('正在停止压缩任务…', 'info');
+  } catch (err) {
+    toast(tidyError(err), 'err');
+  }
+}
+
+function bindVzip() {
+  if (typeof window.sv.vzipStatus !== 'function') return;
+  $('vzip-pick').addEventListener('click', async () => {
+    const dir = await window.sv.pickDir({ defaultPath: vzipCfg().lastFolder || 'D:\\Downloads' });
+    if (!dir) return;
+    await vzipPatch({ lastFolder: dir });
+    await vzipRefreshOutput();
+  });
+  $('vzip-clip').addEventListener('click', async () => {
+    try {
+      const text = await window.sv.readClipboard();
+      if (!text || !text.trim()) { toast('剪切板是空的', 'err'); return; }
+      await vzipPatch({ lastFolder: text.trim() });
+      await vzipRefreshOutput();
+      toast('已读取文件夹路径', 'ok');
+    } catch (err) { toast(tidyError(err), 'err'); }
+  });
+  $('vzip-scan').addEventListener('click', vzipScan);
+  $('vzip-start').addEventListener('click', vzipStart);
+  $('vzip-pause').addEventListener('click', vzipPauseToggle);
+  $('vzip-stop').addEventListener('click', vzipStop);
+  $('vzip-all').addEventListener('change', (e) => {
+    state.vzip.tasks.forEach((t) => { t.selected = e.target.checked; });
+    vzipRender();
+  });
+  $('vzip-output-mode').addEventListener('change', async (e) => {
+    await vzipPatch({ outputMode: e.target.value });
+    await vzipRefreshOutput();
+  });
+  $('vzip-output-pick').addEventListener('click', async () => {
+    const dir = await window.sv.pickDir({ defaultPath: vzipCfg().outputDir || 'D:\\Downloads' });
+    if (!dir) return;
+    await vzipPatch({ outputMode: 'custom', outputDir: dir });
+    await vzipRefreshOutput();
+  });
+  $('vzip-ffmpeg-dir').addEventListener('change', async (e) => {
+    await vzipPatch({ ffmpegDir: e.target.value.trim() });
+    await vzipRefreshEngine();
+  });
+  $('vzip-gpu').addEventListener('change', async () => {
+    if (!$('vzip-gpu').checked || typeof window.sv.vzipGpu !== 'function') return;
+    try {
+      const r = await window.sv.vzipGpu();
+      if (!r.encoder) {
+        $('vzip-gpu').checked = false;
+        toast('未检测到硬件编码器，已回退 CPU 档', 'info', 4200);
+      } else {
+        toast(`检测到 ${r.label}`, 'ok');
+      }
+    } catch (err) { toast(tidyError(err), 'err'); }
+  });
+  $('vzip-open-output').addEventListener('click', async () => {
+    if (!state.vzip.outputRoot) await vzipRefreshOutput();
+    const root = state.vzip.outputRoot;
+    if (!root) { toast('还没有输出目录，先扫描一次', 'info'); return; }
+    window.sv.reveal(root);
+  });
+  $('vzip-log').addEventListener('click', () => {
+    const box = $('vzip-logbox');
+    box.hidden = !box.hidden;
+    $('vzip-log').textContent = box.hidden ? '日志' : '隐藏日志';
+    if (!box.hidden) {
+      box.textContent = state.vzip.logs.join('\n');
+      box.scrollTop = box.scrollHeight;
+    }
+  });
+
+  window.sv.onVzipTask(vzipHandleTask);
+  window.sv.onVzipLog(vzipHandleLog);
+  window.sv.onVzipDone(vzipHandleDone);
+  vzipApplyConfig();
+  vzipRefreshEngine();
+}
+
+// 加速下载的任务统一走这里进小窗
+function dockSyncFdl(item) {
+  const key = `filedl:${item.id}`;
+  if (item.status === 'probe' || item.status === 'queued' || item.status === 'active') {
+    dockStart(key, {
+      source: 'filedl',
+      id: item.id,
+      name: item.name || '',
+      url: item.url,
+      status: item.status === 'active' ? 'active' : 'queued',
+      percent: item.percent == null ? null : item.percent,
+      received: item.received || 0,
+      total: item.total || 0,
+      speed: item.speed || 0,
+      path: item.path || '',
+      error: ''
+    });
+    return;
+  }
+  const status = item.status === 'done' || item.status === 'skip'
+    ? 'done'
+    : (item.status === 'cancel' ? 'cancel' : 'fail');
+  dockEnd(key, {
+    status,
+    percent: item.percent,
+    received: item.received || 0,
+    total: item.total || 0,
+    path: item.path || '',
+    error: status === 'done' ? '' : (item.error || '')
+  });
+}
+
+function bindDock() {
+  const body = $('p-dock-body');
+  if (!body) return;
+  body.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    const host = btn && btn.closest('[data-dock]');
+    if (!host) return;
+    const row = state.dock.rows.get(host.dataset.dock);
+    if (!row) return;
+    if (btn.classList.contains('p-row-cancel')) dockCancel(row);
+    if (btn.classList.contains('p-row-reveal') && row.path) window.sv.reveal(row.path);
+  });
+  $('p-dock-head').addEventListener('click', (e) => {
+    if (e.target.closest('.p-dock-fold')) return;
+    dockToggleFold();
+  });
+  $('p-dock-fold').addEventListener('click', dockToggleFold);
+}
+
+// 渲染层刷新后把仍在下载的任务捞回来（主进程持有真实列表）
+async function restoreDock() {
+  if (typeof window.sv.runningDownloads !== 'function') return;
+  try {
+    const list = await window.sv.runningDownloads();
+    (list || []).forEach((t) => {
+      dockStart(`parse:${t.taskId}`, {
+        source: 'parse',
+        id: t.taskId,
+        name: t.name || '视频',
+        status: 'active'
+      });
+    });
+  } catch { /* 拿不到就等新任务 */ }
 }
 
 /* ---------------- 图集 / 实况 ---------------- */
@@ -643,6 +1295,7 @@ async function downloadMediaGroups(groups, opts = {}) {
 
   const progress = $('dl-progress');
   progress.hidden = false;
+  progress.classList.remove('is-done');
   $('dl-track').classList.remove('indeterminate');
   resetProgressBar();
   $('dl-name').textContent = '准备下载…';
@@ -700,6 +1353,9 @@ async function downloadMediaGroups(groups, opts = {}) {
   const summary = cancelled
     ? `已取消 · 已完成 ${ok}/${groups.length}`
     : `已下载 ${ok}/${groups.length}${fail ? ` · 失败 ${fail}` : ''}`;
+  // 这一组媒体下载结束了，同样收起进度条，只留结论
+  progress.classList.add('is-done');
+  $('dl-stat').textContent = '';
   if (state.dl && state.dl.owner === 'media') {
     $('dl-hint').textContent = summary;
     if (ok && !cancelled) toast(summary, fail ? 'info' : 'ok');
@@ -833,11 +1489,16 @@ function fdlPaint(row, item) {
   stateEl.textContent = st.label + liveConn;
   stateEl.className = `badge fdl-state ${st.cls}`;
 
+  // 进度条只在真正传输时出现：结束后收起，避免停在 100% 或半格让人误判状态
   const track = row.querySelector('.fdl-track');
-  if (item.status === 'active' && !item.total) track.classList.add('indeterminate');
-  else {
-    track.classList.remove('indeterminate');
-    track.querySelector('i').style.transform = `scaleX(${Math.min(1, (item.percent || 0) / 100)})`;
+  const transferring = item.status === 'active';
+  track.hidden = !transferring;
+  if (transferring) {
+    if (!item.total) track.classList.add('indeterminate');
+    else {
+      track.classList.remove('indeterminate');
+      track.querySelector('i').style.transform = `scaleX(${Math.min(1, (item.percent || 0) / 100)})`;
+    }
   }
 
   const info = row.querySelector('.fdl-info');
@@ -881,6 +1542,7 @@ function fdlHandleEvent(item) {
   const prevStatus = prev ? prev.status : null;
   state.filedl.items.set(item.id, item);
   fdlPaint(fdlEnsureRow(item), item);
+  dockSyncFdl(item);
   if (item.status !== prevStatus) {
     if (item.status === 'done') toast(`下载完成 · ${item.name}（${fmtBytes(item.total)}）`, 'ok');
     if (item.status === 'fail') toast(`${item.name}：${item.error}`, 'err', 5200);
@@ -1544,6 +2206,10 @@ function bindEvents() {
     state.videos = [];
     state.media.groups = [];
     state.lastSaved = null;
+    state.qualities = [];
+    state.qualityKey = '';
+    $('quality-pick-wrap').hidden = true;
+    $('quality-pick').innerHTML = '';
   });
   $('parse-btn').addEventListener('click', doParse);
 
@@ -1565,6 +2231,21 @@ function bindEvents() {
     $('out-dir-label').textContent = dir;
   });
   $('download-btn').addEventListener('click', doDownload);
+  $('quality-pick').addEventListener('change', async (e) => {
+    state.qualityKey = e.target.value;
+    const q = currentQuality();
+    const url = (q && q.url) || (state.parsed && state.parsed.url) || '';
+    if (url) {
+      $('result-link').textContent = url;
+      $('result-link').title = url;
+    }
+    await patchConfig({ download: { quality: state.qualityKey } });
+    if (!q) return;
+    const msg = q.key === 'original'
+      ? '已切到原画 · 最清晰，体积也最大'
+      : `已切到 ${q.label}${q.size ? ` · 预计 ${q.estimated ? '约 ' : ''}${fmtBytes(q.size)}` : ''}`;
+    toast(msg, 'ok', 2600);
+  });
   $('dl-conn').addEventListener('change', async (e) => {
     const n = Number(e.target.value);
     await patchConfig({ download: { connections: n } });
@@ -1715,10 +2396,63 @@ function bindEvents() {
     applyConfig();
   });
 
+  // 进度既驱动解析页当前任务，也驱动「并行任务」小窗里的后台任务
   window.sv.onDownloadProgress((p) => {
+    if (p && p.taskId && state.dock.rows.has(`parse:${p.taskId}`)) {
+      dockSet(`parse:${p.taskId}`, {
+        received: p.received || 0,
+        total: p.total || 0,
+        speed: p.speed || 0,
+        percent: p.percent == null ? null : p.percent,
+        note: ''
+      });
+    }
     if (!state.dl || p.taskId !== state.dl.taskId) return;
     queueProgressPaint(p);
   });
+
+  if (typeof window.sv.onDownloadState === 'function') {
+    window.sv.onDownloadState((p) => {
+      if (!p || !p.taskId) return;
+      const key = `parse:${p.taskId}`;
+      if (p.phase === 'start') {
+        dockStart(key, {
+          source: 'parse',
+          id: p.taskId,
+          name: p.name || '视频',
+          status: 'active',
+          percent: null,
+          received: 0,
+          total: p.total || 0,
+          speed: 0,
+          path: '',
+          error: '',
+          note: ''
+        });
+        return;
+      }
+      const row = state.dock.rows.get(key);
+      if (!row) return;
+      dockEnd(key, {
+        status: p.ok ? 'done' : (/已取消/.test(String(p.error || '')) ? 'cancel' : 'fail'),
+        percent: 100,
+        received: p.bytes || row.received,
+        total: p.bytes || row.total,
+        path: p.path || '',
+        error: p.ok ? '' : (p.error || '下载失败')
+      });
+    });
+  }
+
+  // 断线重连：主进程重新解析后给一条临时状态，别让界面看起来「卡住了」
+  if (typeof window.sv.onDownloadNotice === 'function') {
+    window.sv.onDownloadNotice((p) => {
+      if (!p || !p.taskId) return;
+      if (state.dl && state.dl.taskId === p.taskId) $('dl-stat').textContent = p.text;
+      const key = `parse:${p.taskId}`;
+      if (state.dock.rows.has(key)) dockSet(key, { note: p.text });
+    });
+  }
 
   window.sv.onTaskLog((p) => {
     const consoleId = p.type === 'fav' ? 'fav-console' : 'batch-console';
@@ -1886,6 +2620,504 @@ function bindLaunchers() {
   });
 }
 
+/* ---------------- 关机清理（v1.16） ---------------- */
+const scState = { task: null, admin: null, timer: null, busy: false };
+
+function scFormat(seconds) {
+  const total = Math.max(0, Math.round(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const mm = String(m).padStart(2, '0');
+  const ss = String(s).padStart(2, '0');
+  return h > 0 ? `${h}:${mm}:${ss}` : `${m}:${ss}`;
+}
+
+function scRenderState() {
+  const el = $('sc-state');
+  const btn = $('sc-cancel');
+  el.classList.remove('ok', 'err', 'warn');
+  if (!scState.task) {
+    el.textContent = '未设置定时任务';
+    btn.disabled = true;
+    return;
+  }
+  const left = Math.max(0, Math.round((scState.task.deadline - Date.now()) / 1000));
+  const action = scState.task.mode === 'r' ? '重启' : '关机';
+  el.innerHTML = `已安排 <b>${action}</b>，剩余 <b>${scFormat(left)}</b>　目标 ${new Date(scState.task.deadline).toLocaleTimeString('zh-CN', { hour12: false })}`;
+  btn.disabled = false;
+}
+
+async function refreshShutdown() {
+  try {
+    const res = await window.sv.scStatus();
+    scState.admin = res.admin;
+    scState.task = res.task;
+    $('sc-admin').textContent = res.admin ? '已具备管理员权限，操作直接生效' : '权限不足时会弹一次 UAC';
+    scRenderState();
+  } catch (err) {
+    $('sc-admin').textContent = tidyError(err);
+  }
+}
+
+/** 二次确认：首次点击改成确认文案，4 秒内再点一次才执行 */
+function scArm(btn, confirmText, run) {
+  if (btn.dataset.armed === '1') {
+    clearTimeout(Number(btn.dataset.timer || 0));
+    btn.dataset.armed = '';
+    btn.textContent = btn.dataset.label;
+    btn.classList.remove('danger');
+    run();
+    return;
+  }
+  if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+  btn.dataset.armed = '1';
+  btn.textContent = confirmText;
+  btn.classList.add('danger');
+  btn.dataset.timer = String(setTimeout(() => {
+    btn.dataset.armed = '';
+    btn.textContent = btn.dataset.label;
+    btn.classList.remove('danger');
+  }, 4000));
+}
+
+function scItems() {
+  const items = [];
+  if ($('sc-user-tmp').checked) items.push('userTmp');
+  if ($('sc-sys-tmp').checked) items.push('sysTmp');
+  if ($('sc-recycle').checked) items.push('recycle');
+  return items;
+}
+
+function scShowSizes(res) {
+  const fmtDir = (data) => (data ? `${fmtBytes(data.bytes)} · ${data.files} 个文件` : '未选中');
+  $('sc-user-size').textContent = fmtDir(res.items.userTmp);
+  $('sc-sys-size').textContent = fmtDir(res.items.sysTmp);
+  const recycle = res.items.recycle;
+  $('sc-recycle-size').textContent = recycle
+    ? `${recycle.count} 项 · ${fmtBytes(recycle.bytes || 0)}`
+    : '未选中';
+}
+
+async function scScan(quiet = false) {
+  if (scState.busy) return;
+  const items = scItems();
+  if (!items.length) {
+    toast('请至少选择一项', 'warn');
+    return;
+  }
+  scState.busy = true;
+  $('sc-scan').disabled = true;
+  $('sc-scan-note').textContent = '扫描中…';
+  if (!quiet) $('sc-result').textContent = '';
+  try {
+    const res = await window.sv.scScan(items);
+    scShowSizes(res);
+    let total = 0;
+    if (res.items.userTmp) total += res.items.userTmp.bytes;
+    if (res.items.sysTmp) total += res.items.sysTmp.bytes;
+    if (res.items.recycle) total += res.items.recycle.bytes || 0;
+    $('sc-scan-note').textContent = `可清理约 ${fmtBytes(total)}`;
+  } catch (err) {
+    $('sc-scan-note').textContent = '';
+    toast(tidyError(err), 'err');
+  } finally {
+    scState.busy = false;
+    $('sc-scan').disabled = false;
+  }
+}
+
+async function scClean() {
+  if (scState.busy) return;
+  const items = scItems();
+  if (!items.length) {
+    toast('请至少选择一项', 'warn');
+    return;
+  }
+  scState.busy = true;
+  $('sc-clean').disabled = true;
+  $('sc-result').classList.remove('ok', 'err', 'warn');
+  $('sc-result').textContent = '清理中…';
+  let cleaned = false;
+  try {
+    const res = await window.sv.scClean(items);
+    const parts = [
+      `释放 <b>${fmtBytes(res.freed)}</b>`,
+      `删除 ${res.deleted} 项`,
+      res.failed ? `跳过 ${res.failed} 个被占用文件` : '无占用跳过'
+    ];
+    if (res.skipped.some((s) => s.key === 'sysTmp')) parts.push('系统临时目录需管理员，已跳过');
+    $('sc-result').innerHTML = parts.join('　·　');
+    $('sc-result').classList.add(res.failed ? 'warn' : 'ok');
+    toast('清理完成', 'ok');
+    cleaned = true;
+  } catch (err) {
+    $('sc-result').textContent = tidyError(err);
+    $('sc-result').classList.add('err');
+    toast(tidyError(err), 'err');
+  } finally {
+    scState.busy = false;
+    $('sc-clean').disabled = false;
+  }
+  // 静默刷新剩余空间，不清掉刚写的清理结果
+  if (cleaned) scScan(true);
+}
+
+function bindShutdown() {
+  $('sc-start').addEventListener('click', () => {
+    const value = Number($('sc-value').value);
+    if (!Number.isFinite(value) || value <= 0) {
+      toast('请输入大于 0 的时间', 'err');
+      return;
+    }
+    const unit = Number($('sc-unit').value);
+    const mode = $('sc-mode').value;
+    const seconds = Math.round(value * unit);
+    const action = mode === 'r' ? '重启' : '关机';
+    scArm($('sc-start'), `确认${action}`, async () => {
+      $('sc-start').disabled = true;
+      try {
+        const res = await window.sv.scSchedule({ seconds, mode });
+        scState.task = res.task;
+        scState.admin = res.admin;
+        scRenderState();
+        if (res.elevated) {
+          $('sc-admin').textContent = '已通过 UAC 提权执行';
+          toast(`已安排 ${seconds} 秒后${action}（UAC 提权）`, 'ok');
+        } else {
+          $('sc-admin').textContent = '已具备管理员权限，操作直接生效';
+          toast(`已安排 ${seconds} 秒后${action}`, 'ok');
+        }
+      } catch (err) {
+        toast(tidyError(err), 'err');
+      } finally {
+        $('sc-start').disabled = false;
+      }
+    });
+  });
+
+  $('sc-cancel').addEventListener('click', async () => {
+    $('sc-cancel').disabled = true;
+    try {
+      const res = await window.sv.scCancel();
+      scState.task = null;
+      if (res && res.elevated) $('sc-admin').textContent = '已通过 UAC 提权执行';
+      scRenderState();
+      $('sc-state').classList.add('ok');
+      $('sc-state').textContent = '已取消定时任务（shutdown -a）';
+      toast('已取消定时任务', 'ok');
+    } catch (err) {
+      $('sc-state').textContent = tidyError(err);
+      $('sc-state').classList.add('err');
+    }
+  });
+
+  $('sc-scan').addEventListener('click', scScan);
+  $('sc-clean').addEventListener('click', () => {
+    scArm($('sc-clean'), '确认清理', scClean);
+  });
+
+  scState.timer = setInterval(() => {
+    if (state.page === 'shutdown') scRenderState();
+  }, 1000);
+}
+
+/* ---------------- 评论弹幕（v1.18 独立页） ---------------- */
+const cmtState = { data: null, busy: false, list: [], dm: [] };
+
+function fmtLikes(n) {
+  if (n >= 10000) return `${(n / 10000).toFixed(1).replace(/\.0$/, '')}万`;
+  return String(n);
+}
+
+/** 认出链接所属平台，只用于界面提示，真正分派在主进程 */
+function cmtDetect(text) {
+  const s = String(text || '');
+  if (/bilibili\.com|b23\.tv|BV[0-9A-Za-z]{10}/i.test(s) || /(?:^|[^0-9a-zA-Z])av\d{1,12}/i.test(s)) {
+    return { key: 'bilibili', name: 'B站' };
+  }
+  if (/douyin\.com|iesdouyin\.com|v\.douyin/i.test(s)) {
+    return { key: 'douyin', name: '抖音' };
+  }
+  return { key: '', name: '未识别' };
+}
+
+function cmtSetHint(text, cls) {
+  const hint = $('cmt-hint');
+  hint.textContent = text || '';
+  hint.classList.remove('err');
+  if (cls) hint.classList.add(cls);
+}
+
+function cmtRenderComments() {
+  const wrap = $('cmt-list');
+  wrap.innerHTML = '';
+  if (!cmtState.list.length) {
+    wrap.innerHTML = '<div class="cmt-loading">这条视频暂时没有可读的评论</div>';
+    return;
+  }
+  cmtState.list.forEach((c, i) => {
+    const row = document.createElement('div');
+    row.className = 'cmt-item';
+
+    const rank = document.createElement('span');
+    rank.className = 'cmt-rank';
+    rank.textContent = String(i + 1);
+
+    const body = document.createElement('div');
+    body.className = 'cmt-body';
+
+    const head = document.createElement('div');
+    head.className = 'cmt-line';
+    const nick = document.createElement('b');
+    nick.textContent = c.nick || '匿名用户';
+    const likes = document.createElement('span');
+    likes.className = 'cmt-likes';
+    likes.textContent = `${fmtLikes(c.digg)} 赞`;
+    head.appendChild(nick);
+    head.appendChild(likes);
+    if (c.ip) {
+      const ip = document.createElement('span');
+      ip.className = 'cmt-ip';
+      ip.textContent = c.ip;
+      head.appendChild(ip);
+    }
+
+    const text = document.createElement('div');
+    text.className = 'cmt-text';
+    text.textContent = c.text;
+
+    body.appendChild(head);
+    body.appendChild(text);
+
+    if (c.replies || (c.reply && c.reply.length)) {
+      const sub = document.createElement('div');
+      sub.className = 'cmt-sub';
+      const first = (c.reply || [])[0];
+      sub.textContent = first
+        ? `${first.nick}：${first.text}` + (c.replies > 1 ? `　等 ${c.replies} 条回复` : '')
+        : `${c.replies} 条回复`;
+      body.appendChild(sub);
+    }
+
+    row.appendChild(rank);
+    row.appendChild(body);
+    wrap.appendChild(row);
+  });
+}
+
+function cmtFmtTime(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+const DM_MODES = { 1: '滚动', 2: '滚动', 3: '滚动', 4: '底部', 5: '顶部' };
+
+function cmtRenderDanmaku() {
+  const wrap = $('cmt-dm-list');
+  wrap.innerHTML = '';
+  if (!cmtState.dm.length) {
+    wrap.innerHTML = '<div class="cmt-loading">这条视频没有取到弹幕（可能是关闭弹幕或接口超时）</div>';
+    return;
+  }
+  // 2000 条全铺成 DOM 会明显拖慢滚动，留个上限并在末尾说明
+  const MAX_DOM = 800;
+  const shown = cmtState.dm.slice(0, MAX_DOM);
+  shown.forEach((d) => {
+    const row = document.createElement('div');
+    row.className = 'dm-item';
+
+    const t = document.createElement('span');
+    t.className = 'dm-time';
+    t.textContent = cmtFmtTime(d.t);
+
+    const mode = document.createElement('span');
+    mode.className = 'dm-mode';
+    mode.textContent = DM_MODES[d.mode] || '滚动';
+
+    const text = document.createElement('span');
+    text.className = 'dm-text';
+    text.textContent = d.text;
+
+    row.appendChild(t);
+    row.appendChild(mode);
+    row.appendChild(text);
+    if (d.count > 1) {
+      const cnt = document.createElement('span');
+      cnt.className = 'dm-count';
+      cnt.textContent = `×${d.count}`;
+      row.appendChild(cnt);
+    }
+    wrap.appendChild(row);
+  });
+
+  if (cmtState.dm.length > MAX_DOM) {
+    const more = document.createElement('div');
+    more.className = 'cmt-loading';
+    more.textContent = `仅显示前 ${MAX_DOM} 条，共 ${cmtState.dm.length} 条（复制弹幕可拿全量）`;
+    wrap.appendChild(more);
+  }
+}
+
+function cmtPlainComments() {
+  const d = cmtState.data;
+  const total = d ? `${d.platformName}热评 · 共 ${d.commentTotal} 条评论，按点赞排序\n\n` : '';
+  return total + cmtState.list.map((c, i) => {
+    const ip = c.ip ? `（${c.ip}）` : '';
+    return `${i + 1}. ${c.nick || '匿名'}${ip} · ${c.digg} 赞\n${c.text}`;
+  }).join('\n\n');
+}
+
+function cmtPlainDanmaku() {
+  return cmtState.dm.map((x) => `[${cmtFmtTime(x.t)}] ${x.text}`).join('\n');
+}
+
+async function cmtRun() {
+  if (cmtState.busy) return;
+  const raw = ($('cmt-input').value || '').trim() || state.parseText || '';
+  if (!raw) {
+    cmtSetHint('先粘贴抖音或 B 站链接', 'err');
+    return;
+  }
+
+  const plat = cmtDetect(raw);
+  const limit = Number($('cmt-limit').value) || 20;
+  const maxPages = Number($('cmt-pages').value) || 4;
+  const danmakuLimit = Number($('cmt-dm-limit').value) || 500;
+
+  cmtState.busy = true;
+  cmtState.data = null;
+  cmtState.list = [];
+  cmtState.dm = [];
+  $('cmt-run').disabled = true;
+  $('cmt-copy').disabled = true;
+  $('cmt-copy-dm').disabled = true;
+  $('cmt-result').hidden = false;
+  $('cmt-platform').textContent = plat.name;
+  $('cmt-vtitle').textContent = '';
+  $('cmt-meta').textContent = '';
+  $('cmt-cmt-count').textContent = '';
+  $('cmt-dm-count').textContent = '';
+  $('cmt-dm-col').hidden = plat.key !== 'bilibili';
+  $('cmt-list').innerHTML = plat.key === 'bilibili'
+    ? '<div class="cmt-loading">正在取视频信息、评论与弹幕…</div>'
+    : '<div class="cmt-loading">正在翻评论区…首次要等浏览器窗口热起来，约 3~6 秒</div>';
+  $('cmt-dm-list').innerHTML = '';
+  cmtSetHint('抓取中…');
+
+  try {
+    const res = await window.sv.commentsFetch({
+      text: raw,
+      limit,
+      maxPages,
+      danmakuLimit
+    });
+    cmtState.data = res;
+    cmtState.list = res.comments || [];
+    cmtState.dm = res.danmaku || [];
+
+    $('cmt-platform').textContent = res.platformName || plat.name;
+    $('cmt-vtitle').textContent = res.title || '';
+    $('cmt-vtitle').title = res.title || '';
+    $('cmt-cmt-count').textContent = cmtState.list.length ? `前 ${cmtState.list.length} 条` : '';
+
+    cmtRenderComments();
+
+    if (res.platform === 'bilibili') {
+      $('cmt-dm-col').hidden = false;
+      cmtRenderDanmaku();
+      $('cmt-dm-count').textContent = res.danmakuTotal ? `共 ${res.danmakuTotal} 条` : '';
+    } else {
+      $('cmt-dm-col').hidden = true;
+    }
+
+    const parts = [`共 ${res.commentTotal} 条评论`];
+    if (!res.limited) parts.push(`翻 ${res.pages} 页取 ${res.scanned} 条`);
+    if (res.danmakuTotal) parts.push(`弹幕 ${res.danmakuTotal} 条`);
+    parts.push(`用时 ${(res.ms / 1000).toFixed(1)}s`);
+    $('cmt-meta').textContent = parts.join(' · ');
+
+    if (res.commentError) cmtSetHint('评论：' + res.commentError, 'err');
+    else if (res.danmakuError) cmtSetHint('弹幕：' + res.danmakuError, 'err');
+    else if (res.limited) cmtSetHint('B站未登录只放前 3 条热门评论；配置 SESSDATA 后才能翻页（弹幕不受影响）', 'err');
+    else cmtSetHint('');
+
+    $('cmt-copy').disabled = !cmtState.list.length;
+    $('cmt-copy-dm').disabled = !cmtState.dm.length;
+    $('cmt-copy-dm').hidden = res.platform !== 'bilibili';
+  } catch (err) {
+    $('cmt-list').innerHTML = '';
+    $('cmt-result').hidden = false;
+    cmtSetHint(tidyError(err), 'err');
+    $('cmt-meta').textContent = '';
+  } finally {
+    cmtState.busy = false;
+    $('cmt-run').disabled = false;
+  }
+}
+
+/** 从解析页的「评论弹幕」按钮跳过来时，把链接带进输入框 */
+function cmtOnEnter(prefill) {
+  const input = $('cmt-input');
+  if (prefill && !input.value.trim()) input.value = prefill;
+  if (!input.value.trim() && state.parseText) input.value = state.parseText;
+  const plat = cmtDetect(input.value);
+  $('cmt-platform').textContent = plat.name;
+  if (!input.value.trim()) input.focus();
+}
+
+function bindComments() {
+  const btn = $('cmt-btn');
+  if (btn) {
+    btn.addEventListener('click', () => {
+      go('comments');
+      cmtOnEnter(($('link-input').value || '').trim() || state.parseText || '');
+    });
+  }
+  const paste = $('cmt-paste');
+  if (paste) {
+    paste.addEventListener('click', async () => {
+      try {
+        const txt = await window.sv.readClipboard();
+        if (txt) $('cmt-input').value = String(txt).trim();
+      } catch (err) {
+        toast(tidyError(err), 'err');
+      }
+    });
+  }
+  $('cmt-input').addEventListener('input', () => {
+    const plat = cmtDetect($('cmt-input').value);
+    $('cmt-platform').textContent = plat.name;
+  });
+  $('cmt-run').addEventListener('click', cmtRun);
+  $('cmt-input').addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      cmtRun();
+    }
+  });
+  $('cmt-copy').addEventListener('click', async () => {
+    if (!cmtState.list.length) return;
+    try {
+      await window.sv.copyText(cmtPlainComments());
+      toast('已复制评论', 'ok');
+    } catch (err) {
+      toast(tidyError(err), 'err');
+    }
+  });
+  $('cmt-copy-dm').addEventListener('click', async () => {
+    if (!cmtState.dm.length) return;
+    try {
+      await window.sv.copyText(cmtPlainDanmaku());
+      toast('已复制弹幕', 'ok');
+    } catch (err) {
+      toast(tidyError(err), 'err');
+    }
+  });
+}
+
 /* ---------------- 启动 ---------------- */
 async function init() {
   initClipboardBridge();
@@ -1901,6 +3133,10 @@ async function init() {
   bindAppearance();
   bindLaunchers();
   bindSprings();
+  bindDock();
+  bindVzip();
+  bindShutdown();
+  bindComments();
 
   const theme = currentTheme();
   if (theme.wallpaper === 'custom' && theme.custom) {
@@ -1913,6 +3149,7 @@ async function init() {
   loadTasks();
   refreshLan();
   restoreFdl();
+  restoreDock();
 
   refreshStatus();
   checkClipboardHint();

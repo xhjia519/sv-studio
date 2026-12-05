@@ -54,9 +54,17 @@
           <span class="ico" style="--ico:url('../assets/icons/play.svg')"></span>
           <span>解析下载</span>
         </button>
+        <button class="nav-item" data-page="comments">
+          <span class="ico" style="--ico:url('../assets/icons/user.svg')"></span>
+          <span>评论弹幕</span>
+        </button>
         <button class="nav-item" data-page="filedl">
           <span class="ico" style="--ico:url('../assets/icons/bolt.svg')"></span>
           <span>加速下载</span>
+        </button>
+        <button class="nav-item" data-page="vzip">
+          <span class="ico" style="--ico:url('../assets/icons/compress.svg')"></span>
+          <span>视频压缩</span>
         </button>
         <button class="nav-item" data-page="batch">
           <span class="ico" style="--ico:url('../assets/icons/download.svg')"></span>
@@ -101,6 +109,10 @@
           <span class="ico" style="--ico:url('../assets/icons/server.svg')"></span>
           <span>服务看护</span>
         </button>
+        <button class="nav-item" data-page="shutdown">
+          <span class="ico" style="--ico:url('../assets/icons/trash.svg')"></span>
+          <span>关机清理</span>
+        </button>
         <button class="nav-item" data-page="appearance">
           <span class="ico" style="--ico:url('../assets/icons/palette.svg')"></span>
           <span>偏好设置</span>
@@ -109,7 +121,7 @@
 
       <div class="sidebar-foot">
         <div class="kbd-hint"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>V</kbd> 读取剪切板</div>
-        <div class="ver">v1.12 · xmax</div>
+        <div class="ver">v1.18 · xmax</div>
       </div>
     </aside>
 
@@ -135,10 +147,20 @@
               <span class="tool-name">解析下载</span>
               <span class="tool-desc">粘贴分享链接，解析无水印视频、图集与实况并保存到本地</span>
             </button>
+            <button class="tool-card" data-page="comments">
+              <span class="tool-ico" style="--ico:url('../assets/icons/user.svg')"></span>
+              <span class="tool-name">评论弹幕</span>
+              <span class="tool-desc">粘贴抖音或 B 站链接，按点赞挑出高赞评论；B 站同时抓取弹幕</span>
+            </button>
             <button class="tool-card" data-page="filedl">
               <span class="tool-ico" style="--ico:url('../assets/icons/bolt.svg')"></span>
               <span class="tool-name">加速下载</span>
               <span class="tool-desc">粘贴任意文件直链，多线程分片加速下载，支持断点续传与批量队列</span>
+            </button>
+            <button class="tool-card" data-page="vzip">
+              <span class="tool-ico" style="--ico:url('../assets/icons/compress.svg')"></span>
+              <span class="tool-name">视频压缩</span>
+              <span class="tool-desc">批量近无损压缩大视频，保留 HDR / 多音轨，近无损校验后再替换原文件</span>
             </button>
             <button class="tool-card" data-page="batch">
               <span class="tool-ico" style="--ico:url('../assets/icons/download.svg')"></span>
@@ -204,7 +226,7 @@
         <div class="tool-section">
           <div class="tool-section-head">
             <h2>共享与系统</h2>
-            <span>手机下载、服务看护与偏好</span>
+            <span>手机下载、服务看护、关机清理与偏好</span>
           </div>
           <div class="tool-grid">
             <button class="tool-card" data-page="lan">
@@ -216,6 +238,11 @@
               <span class="tool-ico" style="--ico:url('../assets/icons/server.svg')"></span>
               <span class="tool-name">服务看护</span>
               <span class="tool-desc">nginx 与 PHP 池的运行状态、一键启停与日志查看</span>
+            </button>
+            <button class="tool-card" data-page="shutdown">
+              <span class="tool-ico" style="--ico:url('../assets/icons/trash.svg')"></span>
+              <span class="tool-name">关机清理</span>
+              <span class="tool-desc">定时关机 / 重启，清理临时目录与回收站</span>
             </button>
             <button class="tool-card" data-page="appearance">
               <span class="tool-ico" style="--ico:url('../assets/icons/palette.svg')"></span>
@@ -572,6 +599,11 @@
               <button class="mini" id="pick-dir">更改</button>
             </div>
             <div class="row gap10">
+              <label class="conn-pick" id="quality-pick-wrap" hidden
+                title="抖音等平台同一视频有多档码流：原画最清晰但体积最大（3 分钟视频常见 50 MB+），选小档位能省一大半">
+                <span class="hint">画质</span>
+                <select id="quality-pick" class="conn-select"></select>
+              </label>
               <label class="conn-pick" title="加速线程数：自动会按保存磁盘的实际写入速度决定并发，慢盘（U 盘/移动硬盘）自动降为单线程顺序写">
                 <span class="hint">加速</span>
                 <select id="dl-conn" class="conn-select">
@@ -582,6 +614,7 @@
                   <option value="16">16 线程</option>
                 </select>
               </label>
+              <button class="btn" id="cmt-btn" title="跳到评论弹幕页，按点赞数挑出相对高赞的评论（抖音 / B站）">评论弹幕</button>
               <button class="btn primary" id="download-btn">下载视频</button>
             </div>
           </div>
@@ -608,6 +641,81 @@
           </div>
           <div>解析结果会显示在这里</div>
           <div class="hint">支持抖音 / 快手 / 小红书 / B站 / 视频号 / 微博 / 头条 / 皮皮虾 等</div>
+        </div>
+      </section>
+
+      <!-- ============ 评论弹幕 ============ -->
+      <section class="page" data-page="comments">
+        <div class="page-head">
+          <div>
+            <h1>评论弹幕</h1>
+            <p>粘贴抖音或 B 站链接，按点赞挑出高赞评论；B 站会同时抓取弹幕</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="field">
+            <textarea id="cmt-input" rows="3" placeholder="粘贴分享链接 / BV 号 / av 号 / b23.tv 短链…"></textarea>
+            <button class="paste-btn" id="cmt-paste" title="读取剪切板 (Ctrl+Shift+V)">
+              <span class="ico" style="--ico:url('../assets/icons/link.svg')"></span>
+            </button>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-row inline">
+              <label>平台</label>
+              <span class="badge soft" id="cmt-platform">未识别</span>
+              <label class="ml">评论条数</label>
+              <select class="select" id="cmt-limit">
+                <option value="10">10 条</option>
+                <option value="20" selected>20 条</option>
+                <option value="30">30 条</option>
+                <option value="50">50 条</option>
+              </select>
+              <label class="ml">翻页</label>
+              <select class="select" id="cmt-pages">
+                <option value="2">2 页</option>
+                <option value="4" selected>4 页</option>
+                <option value="6">6 页</option>
+                <option value="10">10 页</option>
+              </select>
+              <label class="ml">弹幕</label>
+              <select class="select" id="cmt-dm-limit">
+                <option value="200">200 条</option>
+                <option value="500" selected>500 条</option>
+                <option value="1000">1000 条</option>
+                <option value="2000">2000 条</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row between mt">
+            <span class="hint" id="cmt-hint">抖音首次要热窗口，约 3~6 秒；B 站直连接口，通常 1 秒内</span>
+            <div class="row gap8">
+              <button class="btn ghost" id="cmt-copy" disabled>复制评论</button>
+              <button class="btn ghost" id="cmt-copy-dm" disabled hidden>复制弹幕</button>
+              <button class="btn primary" id="cmt-run">抓取</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="cmt-result" hidden>
+          <div class="cmt-head">
+            <div class="cmt-title">
+              <b id="cmt-vtitle"></b>
+              <span class="hint" id="cmt-meta"></span>
+            </div>
+          </div>
+          <div class="cmt-cols">
+            <div class="cmt-col">
+              <div class="cmt-col-head"><span>高赞评论</span><span class="hint" id="cmt-cmt-count"></span></div>
+              <div class="cmt-list" id="cmt-list"></div>
+            </div>
+            <div class="cmt-col" id="cmt-dm-col" hidden>
+              <div class="cmt-col-head"><span>弹幕</span><span class="hint" id="cmt-dm-count"></span></div>
+              <div class="cmt-list" id="cmt-dm-list"></div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -673,6 +781,106 @@
           <div>添加直链后任务会显示在这里</div>
           <div class="hint">适合下载软件安装包、游戏资源、数据集等大文件；分享链接请用「解析下载」</div>
         </div>
+      </section>
+
+      <!-- ============ 视频压缩（v1.15） ============ -->
+      <section class="page" data-page="vzip">
+        <div class="page-head">
+          <div>
+            <h1>视频压缩</h1>
+            <p>批量近无损压缩大视频；先探测、按档位编码、全片解码校验，确认无损后才处理原文件</p>
+          </div>
+          <span class="badge soft" id="vzip-engine">ffmpeg 检测中…</span>
+        </div>
+
+        <div class="card">
+          <div class="vzip-folder-row">
+            <button class="btn ghost" id="vzip-pick">选择文件夹</button>
+            <span class="path ellipsis" id="vzip-folder">尚未选择文件夹</span>
+            <button class="mini" id="vzip-clip">读取剪贴板</button>
+            <button class="btn primary" id="vzip-scan">扫描</button>
+          </div>
+
+          <div class="form-grid vzip-opts">
+            <div class="form-row inline">
+              <label>大小阈值</label>
+              <input class="input vzip-num" id="vzip-threshold" type="number" min="10" max="204800" step="50">
+              <label>档位</label>
+              <select class="select" id="vzip-profile">
+                <option value="compat">高兼容 · x264 CRF17</option>
+                <option value="balanced">均衡 · x265 CRF20</option>
+                <option value="extreme">极限 · x265 10bit CRF22</option>
+                <option value="gpu">硬件加速 · HEVC NVENC</option>
+              </select>
+              <label>容器</label>
+              <select class="select" id="vzip-container">
+                <option value="mkv">MKV</option>
+                <option value="mp4">MP4</option>
+              </select>
+              <label class="switch-row"><input type="checkbox" id="vzip-recursive"><span class="switch"></span><span>递归子目录</span></label>
+              <label class="switch-row"><input type="checkbox" id="vzip-gpu"><span class="switch"></span><span>启用 GPU</span></label>
+            </div>
+
+            <div class="form-row inline">
+              <label>输出</label>
+              <select class="select" id="vzip-output-mode">
+                <option value="auto">自动（源目录旁）</option>
+                <option value="custom">自定义目录</option>
+              </select>
+              <span class="path ellipsis" id="vzip-output-label"></span>
+              <button class="mini" id="vzip-output-pick">更改</button>
+            </div>
+
+            <div class="form-row inline vzip-advanced">
+              <label>原文件</label>
+              <select class="select" id="vzip-original">
+                <option value="keep">保留原地不动</option>
+                <option value="backup">移入 _originals 备份</option>
+                <option value="trash">移入系统回收站</option>
+              </select>
+              <label>ffmpeg 目录</label>
+              <input class="input" id="vzip-ffmpeg-dir" placeholder="留空 = 系统 PATH">
+              <label>CPU / GPU 并发</label>
+              <input class="input vzip-num" id="vzip-cpu" type="number" min="1" max="8">
+              <input class="input vzip-num" id="vzip-gpu-threads" type="number" min="1" max="8">
+              <label class="switch-row" title="PCM/LPCM 大音轨转 AAC 256k"><input type="checkbox" id="vzip-pcm"><span class="switch"></span><span>PCM 转 AAC</span></label>
+              <label class="switch-row" title="编码后抽 3 段做 VMAF 抽检，较慢"><input type="checkbox" id="vzip-vmaf"><span class="switch"></span><span>VMAF 抽检</span></label>
+              <label class="switch-row"><input type="checkbox" id="vzip-lowbitrate"><span class="switch"></span><span>低码率跳过</span></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="vzip-list-card">
+          <div class="card-title vzip-table-head">
+            <label class="switch-row"><input type="checkbox" id="vzip-all"><span class="switch"></span><span>全选</span></label>
+            <span class="hint" id="vzip-count">尚未扫描</span>
+            <span class="grow"></span>
+            <button class="mini" id="vzip-open-output">打开输出目录</button>
+          </div>
+          <div class="vzip-table" id="vzip-table" hidden>
+            <div class="vzip-tr vzip-th">
+              <span></span><span>文件名</span><span>大小</span><span>时长</span>
+              <span>分辨率</span><span>编码</span><span>码率</span><span>状态</span><span>进度</span>
+            </div>
+            <div id="vzip-rows"></div>
+          </div>
+          <div class="empty-note" id="vzip-empty">
+            <div class="empty-icon"><span class="ico" style="--ico:url('../assets/icons/compress.svg')"></span></div>
+            <div>选择文件夹后点击「扫描」，超过阈值的视频会出现在这里</div>
+            <div class="hint">跳过隐藏文件、下载临时文件与历史压缩产物；杜比视界 / 剪辑中间格式自动跳过</div>
+          </div>
+        </div>
+
+        <div class="vzip-footer">
+          <button class="btn primary" id="vzip-start">开始压缩</button>
+          <button class="btn ghost" id="vzip-pause" disabled>暂停</button>
+          <button class="btn ghost" id="vzip-stop" disabled>停止</button>
+          <button class="btn ghost" id="vzip-log">日志</button>
+          <span class="grow"></span>
+          <span class="hint" id="vzip-summary">尚未选择任务</span>
+          <div class="progress vzip-overall"><i id="vzip-overall-bar"></i></div>
+        </div>
+        <div class="vzip-logbox" id="vzip-logbox" hidden></div>
       </section>
 
       <!-- ============ 批量任务 ============ -->
@@ -1032,6 +1240,76 @@
         </div>
       </section>
 
+      <!-- ============ 关机清理（v1.16） ============ -->
+      <section class="page" data-page="shutdown">
+        <div class="page-head">
+          <div>
+            <h1>关机清理</h1>
+            <p>定时关机 / 重启（系统 shutdown 命令），清理临时目录与回收站</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>定时关机</span>
+            <span class="hint" id="sc-admin">正在检测权限…</span>
+          </div>
+          <div class="row wrap gap10">
+            <input class="input num" id="sc-value" type="number" min="1" value="30">
+            <select class="select" id="sc-unit">
+              <option value="60">分钟</option>
+              <option value="1">秒</option>
+              <option value="3600">小时</option>
+            </select>
+            <select class="select" id="sc-mode">
+              <option value="s">关机</option>
+              <option value="r">重启</option>
+            </select>
+            <button class="btn primary" id="sc-start">开始</button>
+            <button class="btn ghost" id="sc-cancel" disabled>取消任务 (-a)</button>
+          </div>
+          <div class="sc-state" id="sc-state">未设置定时任务</div>
+          <p class="hint mt">等价命令 <span class="mono">shutdown -s -t 1800</span>；关闭 XMAX 不会撤销已生效的任务，要撤销请点「取消任务」。非管理员运行时会弹一次 UAC 授权。</p>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>临时文件清理</span>
+            <span class="hint" id="sc-scan-note"></span>
+          </div>
+          <div class="sc-item">
+            <label class="switch-row">
+              <input type="checkbox" id="sc-user-tmp" checked>
+              <span class="switch"></span>
+              <span>用户临时目录（%TEMP%）</span>
+            </label>
+            <span class="mono hint" id="sc-user-size">未扫描</span>
+          </div>
+          <div class="sc-item">
+            <label class="switch-row">
+              <input type="checkbox" id="sc-sys-tmp" checked>
+              <span class="switch"></span>
+              <span>系统临时目录（C:\Windows\Temp）</span>
+            </label>
+            <span class="mono hint" id="sc-sys-size">未扫描</span>
+          </div>
+          <div class="sc-item">
+            <label class="switch-row">
+              <input type="checkbox" id="sc-recycle" checked>
+              <span class="switch"></span>
+              <span>回收站</span>
+            </label>
+            <span class="mono hint" id="sc-recycle-size">未扫描</span>
+          </div>
+          <div class="row wrap gap10 mt">
+            <button class="btn ghost" id="sc-scan">扫描大小</button>
+            <button class="btn primary" id="sc-clean">开始清理</button>
+          </div>
+          <div class="sc-state" id="sc-result"></div>
+          <p class="hint mt">被占用的文件会自动跳过并计数；回收站清空后无法恢复。系统临时目录需要管理员权限，未提权时会跳过。</p>
+        </div>
+      </section>
+
     </main>
   </div>
 </div>
@@ -1052,7 +1330,19 @@
   </div>
 </div>
 
+<!-- 并行任务小窗（v1.14）：跨页面显示所有正在下载的任务，全部结束后自动消失 -->
+<aside class="p-dock" id="p-dock" hidden>
+  <div class="p-dock-head" id="p-dock-head" title="点击折叠 / 展开">
+    <span class="p-dock-pulse"></span>
+    <span class="p-dock-title" id="p-dock-title">并行任务</span>
+    <span class="p-dock-sum mono" id="p-dock-sum"></span>
+    <button class="p-dock-fold" id="p-dock-fold" title="折叠">–</button>
+  </div>
+  <div class="p-dock-body" id="p-dock-body"></div>
+</aside>
+
 <div class="toast-wrap" id="toast-wrap"></div>
+
 <script src="app.js"></script>
 <script src="modules/geogebra.js"></script>
 <script src="modules/telegraph.js"></script>

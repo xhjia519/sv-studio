@@ -6,8 +6,13 @@ const fs = require('fs');
 const { execFile } = require('child_process');
 
 const downloader = require('./lib/downloader');
+const vzip = require('./lib/vzip');
 const service = require('./lib/service');
 const lanServer = require('./lib/lanServer');
+const shutdownCleaner = require('./lib/shutdownCleaner');
+const douyinComments = require('./lib/douyinComments');
+const comments = require('./lib/comments');
+const biliComments = require('./lib/biliComments');
 const diskUtil = require('./lib/disk');
 const netUtil = require('./lib/net');
 const { FileDl } = require('./lib/filedl');
@@ -54,7 +59,27 @@ const CONFIG_DEFAULT = {
     port: 8765
   },
   download: {
-    connections: -1
+    connections: -1,
+    // v1.14 画质档位：'' = 原画（默认）；'1080p' / '720p' / '540p' 按解析服务给出的档位取流
+    quality: ''
+  },
+  // v1.15：视频压缩（由 video_zipper 原生移植），沿用其默认策略
+  videoZip: {
+    thresholdMb: 500,
+    profile: 'balanced',
+    container: 'mkv',
+    recursive: true,
+    useGpu: false,
+    outputMode: 'auto',
+    outputDir: '',
+    originalAction: 'keep',
+    transcodePcmAudio: true,
+    verifyVmaf: false,
+    skipLowBitrate: true,
+    maxConcurrencyCpu: 1,
+    maxConcurrencyGpu: 2,
+    ffmpegDir: '',
+    lastFolder: ''
   }
 };
 
@@ -71,6 +96,9 @@ let reparseActive = false;
 // 通用文件加速下载队列（v1.12）：事件经 send() 推给渲染层
 const filedl = new FileDl();
 
+// 视频压缩队列（v1.15）：由 video_zipper 原生移植，初始化延后到配置加载后
+let vzipScheduler = null;
+
 function configPath() {
   return path.join(app.getPath('userData'), 'config.json');
 }
@@ -82,6 +110,7 @@ function loadConfig() {
     config.theme = Object.assign({}, CONFIG_DEFAULT.theme, saved.theme || {});
     config.lan = Object.assign({}, CONFIG_DEFAULT.lan, saved.lan || {});
     config.download = Object.assign({}, CONFIG_DEFAULT.download, saved.download || {});
+    config.videoZip = Object.assign({}, CONFIG_DEFAULT.videoZip, saved.videoZip || {});
 
     // v1.10 迁移：旧版把并发写死成 4 且不做磁盘探测，在 U 盘上越加线程越慢。
     // 升级后统一改成「自动」；用户明确选过 0（关闭）/8/16 的保持原样。
@@ -103,6 +132,7 @@ function saveConfig(patch) {
   if (next.theme) next.theme = Object.assign({}, config.theme, next.theme);
   if (next.lan) next.lan = Object.assign({}, config.lan, next.lan);
   if (next.download) next.download = Object.assign({}, config.download, next.download);
+  if (next.videoZip) next.videoZip = Object.assign({}, config.videoZip, next.videoZip);
   config = Object.assign({}, config, next);
   try {
     fs.writeFileSync(configPath(), JSON.stringify(config, null, 2), 'utf8');
@@ -178,7 +208,11 @@ function createWindow() {
 
   win.on('maximize', () => send('win:state', { maximized: true }));
   win.on('unmaximize', () => send('win:state', { maximized: false }));
-  win.on('closed', () => { win = null; });
+  win.on('closed', () => {
+    win = null;
+    // 隐藏的评论窗口不算主窗口：主窗口关了必须一起收，否则 window-all-closed 永远不会触发
+    try { douyinComments.dispose(); } catch { /* ignore */ }
+  });
 }
 
 function showWindow(page) {
@@ -310,6 +344,7 @@ function shutdown() {
   if (runner) runner.cancelAll();
   filedl.cancelAll();
   lanServer.stop();
+  try { douyinComments.dispose(); } catch { /* ignore */ }
   try { netUtil.destroyAgents(); } catch { /* ignore */ }
   if (tray) {
     tray.destroy();
@@ -328,6 +363,16 @@ if (!gotSingleLock) {
   app.whenReady().then(() => {
     loadConfig();
     tasks = new TaskStore(path.join(app.getPath('userData'), 'tasks.json'));
+    vzipScheduler = new vzip.VzipScheduler({
+      getConfig: () => config.videoZip || {},
+      userDataDir: app.getPath('userData'),
+      trash: async (target) => {
+        try { await shell.trashItem(target); return true; } catch { return false; }
+      },
+      onTask: (task) => send('vzip:task', task),
+      onLog: (line) => send('vzip:log', line),
+      onFinished: (summary) => send('vzip:done', summary)
+    });
     applyApiBase();
     createWindow();
     createTray();
@@ -550,6 +595,25 @@ ipcMain.handle('shell:reveal', async (event, target) => {
 // ---------------- 解析 / 下载 ----------------
 const downloading = new Map();
 
+// 运行中的下载任务登记表（v1.14）：解析下载开始新任务时旧的转后台继续，
+// 界面只跟最新一条，其余的只有这里知道。渲染层据此画「并行任务」小窗。
+const runningDownloads = new Map();
+
+function dlState(payload) {
+  send('download:state', payload);
+}
+
+function beginDownload(taskId, meta) {
+  runningDownloads.set(taskId, Object.assign({ taskId }, meta));
+  dlState(Object.assign({ taskId, phase: 'start' }, meta));
+}
+
+function endDownload(taskId, result) {
+  const meta = runningDownloads.get(taskId) || {};
+  runningDownloads.delete(taskId);
+  dlState(Object.assign({ taskId, phase: 'end', name: meta.name || '' }, result));
+}
+
 // 进度合并节流：多分片并发时 onProgress 调用很密，
 // 直接逐条 send 会把渲染进程的 IPC 队列打满造成界面卡顿。
 const PROGRESS_IPC_MS = 120;
@@ -565,12 +629,64 @@ function shipProgress(taskId, payload) {
   send('download:progress', Object.assign({ taskId }, payload));
 }
 
-ipcMain.handle('sv:parse', async (event, text) => downloader.parseShare(text));
+ipcMain.handle('sv:parse', async (event, text) => {
+  const data = await downloader.parseShare(text);
+  // 解析成功就先在后台把评论窗口热起来，点「看热评」就不用再等它加载
+  if (data && /抖音/.test(data.platform || '')) {
+    try { douyinComments.warm(); } catch { /* ignore */ }
+  }
+  return data;
+});
+ipcMain.handle('sv:running', () => [...runningDownloads.values()]);
+
+// 评论/弹幕：抖音借常驻隐藏窗口拿 Cookie 调官方评论接口，B站走 Node 直连并附带弹幕
+ipcMain.handle('cmt:douyin', async (event, payload = {}) => douyinComments.topComments({
+  text: payload.text,
+  limit: payload.limit,
+  maxPages: payload.maxPages
+}));
+
+ipcMain.handle('cmt:fetch', async (event, payload = {}) => {
+  // 复用解析下载里那个 SESSDATA：有登录态时 B 站才放开评论翻页
+  if (config.sessdata) biliComments.setCookie(config.sessdata);
+  return comments.fetchComments({
+    text: payload.text,
+    limit: payload.limit,
+    maxPages: payload.maxPages,
+    danmakuLimit: payload.danmakuLimit,
+    withReply: payload.withReply
+  });
+});
+
+/**
+ * 断线重连（v1.14）：手里只有一条带时效签名的直链，下久了必然过期。
+ * 这里用原始分享链接重新解析，按用户当前画质档位取新直链，交给下载层续传。
+ * 拿不到（没传分享链接 / 解析失败）就返回 null，让下载层按原错误收场。
+ */
+function makeUrlRefresher(taskId, payload) {
+  const sourceUrl = String(payload.sourceUrl || '').trim();
+  if (!/^https?:\/\//i.test(sourceUrl)) return null;
+  const quality = String(payload.quality || '').trim() ||
+    ((config.download && config.download.quality) || '');
+  return async () => {
+    const media = await downloader.parseShare(sourceUrl);
+    const picked = downloader.pickQuality(media, quality);
+    const url = picked && picked.url ? picked.url : (media && media.url) || '';
+    if (!url) throw new Error('重新解析没有拿到可用直链');
+    send('download:notice', { taskId, text: '已重新解析 · 继续断点续传' });
+    return url;
+  };
+}
 
 ipcMain.handle('sv:download', async (event, payload) => {
   const taskId = payload.taskId || `dl-${Date.now()}`;
   const token = { aborted: false };
   downloading.set(taskId, token);
+  beginDownload(taskId, {
+    source: 'parse',
+    name: payload.filename || '视频',
+    total: 0
+  });
   try {
     const result = await downloader.downloadFile({
       url: payload.url,
@@ -578,9 +694,15 @@ ipcMain.handle('sv:download', async (event, payload) => {
       filename: payload.filename,
       connections: payload.connections != null ? Number(payload.connections) : (config.download.connections != null ? config.download.connections : -1),
       signal: token,
-      onProgress: (p) => shipProgress(taskId, p)
+      onProgress: (p) => shipProgress(taskId, p),
+      resolveUrl: makeUrlRefresher(taskId, payload),
+      onNotice: (text) => send('download:notice', { taskId, text })
     });
+    endDownload(taskId, { ok: true, path: result.path, bytes: result.bytes });
     return Object.assign({ ok: true, taskId }, result);
+  } catch (err) {
+    endDownload(taskId, { ok: false, error: err && err.message ? err.message : String(err) });
+    throw err;
   } finally {
     downloading.delete(taskId);
     progressBuffer.delete(taskId);
@@ -591,6 +713,9 @@ ipcMain.handle('sv:download-media', async (event, payload) => {
   const taskId = payload.taskId || `media-${Date.now()}`;
   const token = { aborted: false };
   downloading.set(taskId, token);
+  // 图集里的图片又多又快，不往「并行任务」里灌；实况视频和普通视频一样登记
+  const isVideo = payload.kind !== 'image';
+  if (isVideo) beginDownload(taskId, { source: 'parse', name: payload.filename || '视频', total: 0 });
   try {
     const result = await downloader.downloadMedia({
       url: payload.url,
@@ -601,7 +726,11 @@ ipcMain.handle('sv:download-media', async (event, payload) => {
       signal: token,
       onProgress: (p) => shipProgress(taskId, p)
     });
+    if (isVideo) endDownload(taskId, { ok: true, path: result.path, bytes: result.bytes });
     return Object.assign({ ok: true, taskId }, result);
+  } catch (err) {
+    if (isVideo) endDownload(taskId, { ok: false, error: err && err.message ? err.message : String(err) });
+    throw err;
   } finally {
     downloading.delete(taskId);
     progressBuffer.delete(taskId);
@@ -663,6 +792,54 @@ ipcMain.handle('filedl:cancel-all', () => {
 });
 ipcMain.handle('filedl:snapshot', () => filedl.snapshot());
 
+// ---------------- 视频压缩（v1.15，video_zipper 原生移植） ----------------
+function vzipTools() {
+  const cfg = config && config.videoZip ? config.videoZip : CONFIG_DEFAULT.videoZip;
+  const appDir = process.resourcesPath || path.join(__dirname, '..');
+  const ffmpeg = vzip.resolveTool('ffmpeg', cfg.ffmpegDir, appDir);
+  const ffprobe = vzip.resolveTool('ffprobe', cfg.ffmpegDir, appDir);
+  if (vzipScheduler) vzipScheduler.setTools(ffmpeg, ffprobe);
+  return { ffmpeg, ffprobe };
+}
+
+ipcMain.handle('vzip:status', () => vzipTools());
+
+ipcMain.handle('vzip:gpu', async () => {
+  const tools = vzipTools();
+  if (!tools.ffmpeg) throw new Error('未找到 ffmpeg，无法检测硬件编码器');
+  const result = await vzip.detectGpuEncoder(tools.ffmpeg);
+  if (vzipScheduler) vzipScheduler.setGpuEncoder(result.encoder);
+  return result;
+});
+
+ipcMain.handle('vzip:scan', async (event, opts = {}) => {
+  const root = String(opts.root || (config.videoZip && config.videoZip.lastFolder) || '').trim();
+  if (!root) throw new Error('请先选择要扫描的文件夹');
+  const cfg = config.videoZip || CONFIG_DEFAULT.videoZip;
+  const tasks = await vzip.scanFolder(
+    root,
+    opts.thresholdMb != null ? Number(opts.thresholdMb) : cfg.thresholdMb,
+    opts.recursive != null ? !!opts.recursive : cfg.recursive !== false
+  );
+  if (opts.saveLastFolder !== false) saveConfig({ videoZip: { lastFolder: root } });
+  return { root, tasks };
+});
+
+ipcMain.handle('vzip:start', (event, payload = {}) => {
+  if (!vzipScheduler) throw new Error('视频压缩模块尚未就绪');
+  const tools = vzipTools();
+  if (!tools.ffmpeg || !tools.ffprobe) throw new Error('未找到 ffmpeg / ffprobe，请在设置里指定所在目录');
+  return vzipScheduler.start(payload.tasks || [], payload.root || '');
+});
+
+ipcMain.handle('vzip:pause', () => (vzipScheduler ? vzipScheduler.pause() : false));
+ipcMain.handle('vzip:resume', () => (vzipScheduler ? vzipScheduler.resume() : false));
+ipcMain.handle('vzip:stop', () => (vzipScheduler ? vzipScheduler.stop() : false));
+
+ipcMain.handle('vzip:output-dir', (event, root) => (
+  vzip.outputRootFor(String(root || ''), config.videoZip || CONFIG_DEFAULT.videoZip)
+));
+
 // ---------------- 任务（批量 / 收藏夹） ----------------
 let lastBatchProgress = 0;
 const BATCH_PROGRESS_MS = 150;
@@ -716,7 +893,10 @@ const runner = new Runner({
 
 ipcMain.handle('task:batch', async (event, opts) => {
   reparseActive = false;
-  return runner.startBatch(Object.assign({ apiBase: config.apiBase }, opts));
+  return runner.startBatch(Object.assign({
+    apiBase: config.apiBase,
+    quality: (config.download && config.download.quality) || ''
+  }, opts));
 });
 ipcMain.handle('task:fav', async (event, opts) => {
   return runner.startFav(opts);
@@ -748,7 +928,8 @@ ipcMain.handle('tasks:reparse', async (event, payload = {}) => {
     delay: config.delay,
     force: false,
     noIndex: true,
-    apiBase: config.apiBase
+    apiBase: config.apiBase,
+    quality: (config.download && config.download.quality) || ''
   });
   send('tasks:changed', tasks ? tasks.listAll() : { items: [], stats: {} });
   return Object.assign({ count: links.length, file }, res);
@@ -775,6 +956,13 @@ ipcMain.handle('lan:stop', async () => {
   saveConfig({ lan: { enabled: false } });
   return res;
 });
+
+// ---------------- 关机清理（v1.16） ----------------
+ipcMain.handle('sc:status', () => shutdownCleaner.status());
+ipcMain.handle('sc:schedule', (event, payload = {}) => shutdownCleaner.schedule(payload));
+ipcMain.handle('sc:cancel', () => shutdownCleaner.cancel());
+ipcMain.handle('sc:scan', (event, payload = {}) => shutdownCleaner.scan(payload));
+ipcMain.handle('sc:clean', (event, payload = {}) => shutdownCleaner.clean(payload));
 
 async function autoStartLan() {
   if (!config || !config.lan || !config.lan.enabled) return;

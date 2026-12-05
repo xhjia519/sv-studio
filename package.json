@@ -1,13 +1,14 @@
 {
   "name": "xmax",
-  "version": "1.13.0",
+  "version": "1.18.0",
   "private": true,
   "description": "XMAX - 个人工具箱",
   "main": "main.js",
   "author": "XMAX",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable"
+    "dist": "electron-builder --win portable",
+    "dist:setup": "electron-builder --win nsis"
   },
   "devDependencies": {
     "electron": "^33.4.11",
@@ -57,6 +58,15 @@
     },
     "portable": {
       "artifactName": "XMAX-${version}-portable.exe"
+    },
+    "nsis": {
+      "artifactName": "XMAX-${version}-setup.exe",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "XMAX"
     }
   }
 }
