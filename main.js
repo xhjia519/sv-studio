@@ -629,14 +629,7 @@ function shipProgress(taskId, payload) {
   send('download:progress', Object.assign({ taskId }, payload));
 }
 
-ipcMain.handle('sv:parse', async (event, text) => {
-  const data = await downloader.parseShare(text);
-  // 解析成功就先在后台把评论窗口热起来，点「看热评」就不用再等它加载
-  if (data && /抖音/.test(data.platform || '')) {
-    try { douyinComments.warm(); } catch { /* ignore */ }
-  }
-  return data;
-});
+ipcMain.handle('sv:parse', async (event, text) => downloader.parseShare(text));
 ipcMain.handle('sv:running', () => [...runningDownloads.values()]);
 
 // 评论/弹幕：抖音借常驻隐藏窗口拿 Cookie 调官方评论接口，B站走 Node 直连并附带弹幕
